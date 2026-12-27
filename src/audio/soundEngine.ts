@@ -57,6 +57,21 @@ let visibilityBound = false;
 let bgmTimer: number | null = null;
 let bgmStep = 0;
 
+const BGM_VOLUME = 0.62;
+const SFX_VOLUME = 0.92;
+
+function syncBgmPlayback(): void {
+  if (!prefs.bgmEnabled || currentScene === 'none' || !ctx || ctx.state !== 'running') {
+    if (!prefs.bgmEnabled || currentScene === 'none') {
+      stopBgmLoop();
+    }
+    return;
+  }
+  if (bgmTimer === null) {
+    startBgmLoop();
+  }
+}
+
 function getAudioCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
   const w = window as unknown as {
@@ -64,6 +79,18 @@ function getAudioCtor(): typeof AudioContext | null {
     webkitAudioContext?: typeof AudioContext;
   };
   return w.AudioContext ?? w.webkitAudioContext ?? null;
+}
+
+function unlockSilentBuffer(c: AudioContext): void {
+  try {
+    const buf = c.createBuffer(1, 1, c.sampleRate || 44100);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(c.destination);
+    src.start(0);
+  } catch {
+    // Ignore on restricted mocks/contexts
+  }
 }
 
 function ensureContext(): AudioContext | null {
@@ -78,11 +105,11 @@ function ensureContext(): AudioContext | null {
     }
 
     const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -16;
+    compressor.threshold.value = -14;
     compressor.knee.value = 18;
     compressor.ratio.value = 4;
-    compressor.attack.value = 0.008;
-    compressor.release.value = 0.16;
+    compressor.attack.value = 0.006;
+    compressor.release.value = 0.14;
 
     const warmth = ctx.createBiquadFilter();
     warmth.type = 'lowpass';
@@ -90,17 +117,17 @@ function ensureContext(): AudioContext | null {
     warmth.Q.value = 0.5;
 
     masterGain = ctx.createGain();
-    masterGain.gain.value = 0.85;
+    masterGain.gain.value = 0.95;
 
     bgmGain = ctx.createGain();
-    bgmGain.gain.value = prefs.bgmEnabled ? 0.34 : 0;
+    bgmGain.gain.value = prefs.bgmEnabled ? BGM_VOLUME : 0;
 
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = prefs.sfxEnabled ? 0.65 : 0;
+    sfxGain.gain.value = prefs.sfxEnabled ? SFX_VOLUME : 0;
 
     // Gentle acoustic room ambience delay send
     roomSend = ctx.createGain();
-    roomSend.gain.value = 0.22;
+    roomSend.gain.value = 0.28;
     const delay = ctx.createDelay(0.5);
     delay.delayTime.value = 0.17;
     const delayFilter = ctx.createBiquadFilter();
@@ -124,8 +151,16 @@ function ensureContext(): AudioContext | null {
     compressor.connect(masterGain);
     masterGain.connect(ctx.destination);
 
+    // Unlock iOS Safari / mobile WebKit audio hardware with a 1-sample silent trigger
+    unlockSilentBuffer(ctx);
+
+    // Start BGM automatically whenever AudioContext transitions to 'running'
+    if (typeof ctx.addEventListener === 'function') {
+      ctx.addEventListener('statechange', syncBgmPlayback);
+    }
+
     // Pre-generate 1.5s pink-ish noise buffer for brush percussion, flush water, & jar hiss
-    const sampleRate = ctx.sampleRate;
+    const sampleRate = ctx.sampleRate || 44100;
     const len = Math.floor(sampleRate * 1.5);
     noiseBuffer = ctx.createBuffer(1, len, sampleRate);
     const data = noiseBuffer.getChannelData(0);
@@ -142,7 +177,12 @@ function ensureContext(): AudioContext | null {
   }
 
   if (ctx.state === 'suspended') {
-    void ctx.resume().catch(() => {});
+    void ctx
+      .resume()
+      .then(() => {
+        syncBgmPlayback();
+      })
+      .catch(() => {});
   }
   return ctx;
 }
@@ -151,18 +191,38 @@ function bindGlobalListeners(): void {
   if (typeof window === 'undefined') return;
   if (!unlockBound) {
     unlockBound = true;
+    const events: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'pointerup',
+      'click',
+      'touchend',
+      'keydown',
+    ];
+    const cleanup = () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, unlock);
+      }
+    };
     const unlock = () => {
       const c = ensureContext();
-      if (c && prefs.bgmEnabled && currentScene !== 'none' && bgmTimer === null) {
-        startBgmLoop();
+      if (!c) return;
+      unlockSilentBuffer(c);
+      if (c.state === 'running') {
+        syncBgmPlayback();
+        cleanup();
+      } else {
+        void c
+          .resume()
+          .then(() => {
+            syncBgmPlayback();
+            if (c.state === 'running') cleanup();
+          })
+          .catch(() => {});
       }
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('touchstart', unlock);
-      window.removeEventListener('keydown', unlock);
     };
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('touchstart', unlock, { passive: true });
-    window.addEventListener('keydown', unlock, { passive: true });
+    for (const evt of events) {
+      window.addEventListener(evt, unlock, { passive: true });
+    }
   }
   if (!visibilityBound && typeof document !== 'undefined') {
     visibilityBound = true;
@@ -171,7 +231,7 @@ function bindGlobalListeners(): void {
       if (document.hidden) {
         void ctx.suspend().catch(() => {});
       } else if (prefs.bgmEnabled || prefs.sfxEnabled) {
-        void ctx.resume().catch(() => {});
+        void ctx.resume().then(syncBgmPlayback).catch(() => {});
       }
     });
   }
@@ -409,19 +469,19 @@ function getPattern(scene: BgmScene): StepPattern | null {
 
         if (beat === 0 || beat === 3 || beat === 6) {
           for (const n of DAY_CHORDS[bar]) {
-            playRhodes(n, when, 0.55, 0.072 * human, bgmGain);
+            playRhodes(n, when, 0.55, 0.155 * human, bgmGain);
           }
         }
         if (beat === 0 || beat === 4) {
-          playUprightBass(DAY_BASS[bar] + (beat === 4 ? 7 : 0), when, 0.42, 0.16 * human, bgmGain);
+          playUprightBass(DAY_BASS[bar] + (beat === 4 ? 7 : 0), when, 0.42, 0.34 * human, bgmGain);
         }
         const mel = DAY_MELODY[step % DAY_MELODY.length];
         if (mel !== null) {
-          playKalimba(mel, when, 0.36, 0.085 * human, bgmGain);
+          playKalimba(mel, when, 0.36, 0.22 * human, bgmGain);
         }
-        if (beat === 0 || beat === 4) playWoodKick(when, 0.095, bgmGain);
-        if (beat % 2 === 1) playBrushShaker(when, 0.055 * human, bgmGain, 3600);
-        else if (beat === 2 || beat === 6) playBrushShaker(when, 0.032, bgmGain, 2900);
+        if (beat === 0 || beat === 4) playWoodKick(when, 0.26, bgmGain);
+        if (beat % 2 === 1) playBrushShaker(when, 0.155 * human, bgmGain, 3600);
+        else if (beat === 2 || beat === 6) playBrushShaker(when, 0.095, bgmGain, 2900);
       },
     };
   }
@@ -435,17 +495,17 @@ function getPattern(scene: BgmScene): StepPattern | null {
         const beat = step % 8;
         if (beat === 0) {
           for (const n of NIGHT_CHORDS[bar]) {
-            playRhodes(n, when, 2.6, 0.068, bgmGain);
+            playRhodes(n, when, 2.6, 0.15, bgmGain);
           }
-          playUprightBass(NIGHT_BASS[bar], when, 1.5, 0.15, bgmGain);
+          playUprightBass(NIGHT_BASS[bar], when, 1.5, 0.32, bgmGain);
         }
         if (beat === 4) {
-          playKalimba(NIGHT_CHORDS[bar][3] + 12, when, 0.9, 0.05, bgmGain);
+          playKalimba(NIGHT_CHORDS[bar][3] + 12, when, 0.9, 0.15, bgmGain);
         }
         if (beat === 2 || beat === 6) {
-          playBrushShaker(when, 0.04, bgmGain, 2400);
+          playBrushShaker(when, 0.11, bgmGain, 2400);
         }
-        if (beat === 0) playWoodKick(when, 0.075, bgmGain);
+        if (beat === 0) playWoodKick(when, 0.22, bgmGain);
       },
     };
   }
@@ -459,18 +519,18 @@ function getPattern(scene: BgmScene): StepPattern | null {
         const beat = step % 8;
         if (beat === 0 || beat === 3 || beat === 6) {
           for (const n of TOILET_CHORDS[bar]) {
-            playRhodes(n, when, 0.22, 0.062, bgmGain);
+            playRhodes(n, when, 0.22, 0.145, bgmGain);
           }
         }
         playUprightBass(
           TOILET_BASS_RIFF[step % TOILET_BASS_RIFF.length] + (beat === 7 ? 1 : 0),
           when,
           0.22,
-          0.16,
+          0.34,
           bgmGain,
         );
-        if (beat % 2 === 0) playWoodKick(when, 0.11, bgmGain);
-        playRimshot(when, beat % 2 === 1 ? 0.055 : 0.025, bgmGain, beat === 3 ? 1050 : 780);
+        if (beat % 2 === 0) playWoodKick(when, 0.28, bgmGain);
+        playRimshot(when, beat % 2 === 1 ? 0.17 : 0.09, bgmGain, beat === 3 ? 1050 : 780);
       },
     };
   }
@@ -484,18 +544,18 @@ function getPattern(scene: BgmScene): StepPattern | null {
         const beat = step % 8;
         if (beat === 0 || beat === 5) {
           for (const n of APPRAISE_CHORDS[bar]) {
-            playRhodes(n, when, 0.85, 0.068, bgmGain);
+            playRhodes(n, when, 0.85, 0.155, bgmGain);
           }
         }
         if (beat % 2 === 0) {
           const walkIdx = Math.floor(step / 2) % APPRAISE_WALK.length;
-          playUprightBass(APPRAISE_WALK[walkIdx], when, 0.5, 0.165, bgmGain);
+          playUprightBass(APPRAISE_WALK[walkIdx], when, 0.5, 0.35, bgmGain);
         }
         if (beat === 0 || beat === 3 || beat === 6) {
-          playBrushShaker(when, 0.048, bgmGain, 4200);
+          playBrushShaker(when, 0.135, bgmGain, 4200);
         }
         if (beat === 2 || beat === 6) {
-          playKalimba(APPRAISE_CHORDS[bar][2] + 12, when, 0.45, 0.048, bgmGain);
+          playKalimba(APPRAISE_CHORDS[bar][2] + 12, when, 0.45, 0.145, bgmGain);
         }
       },
     };
@@ -545,13 +605,13 @@ export function setBgmEnabled(enabled: boolean): void {
   if (ctx && bgmGain) {
     const now = ctx.currentTime;
     bgmGain.gain.cancelScheduledValues(now);
-    bgmGain.gain.setTargetAtTime(enabled ? 0.34 : 0, now, 0.08);
+    bgmGain.gain.setTargetAtTime(enabled ? BGM_VOLUME : 0, now, 0.08);
   }
   if (!enabled) {
     stopBgmLoop();
   } else if (currentScene !== 'none') {
-    const c = ensureContext();
-    if (c) startBgmLoop();
+    ensureContext();
+    syncBgmPlayback();
   }
 }
 
@@ -561,19 +621,26 @@ export function setSfxEnabled(enabled: boolean): void {
   if (ctx && sfxGain) {
     const now = ctx.currentTime;
     sfxGain.gain.cancelScheduledValues(now);
-    sfxGain.gain.setTargetAtTime(enabled ? 0.65 : 0, now, 0.05);
+    sfxGain.gain.setTargetAtTime(enabled ? SFX_VOLUME : 0, now, 0.05);
   }
 }
 
 export function setBgmScene(scene: BgmScene): void {
-  if (currentScene === scene) return;
+  if (currentScene === scene) {
+    syncBgmPlayback();
+    return;
+  }
   currentScene = scene;
   if (scene === 'none') {
     stopBgmLoop();
     return;
   }
-  if (prefs.bgmEnabled && ctx && ctx.state === 'running') {
-    startBgmLoop();
+  if (prefs.bgmEnabled && ctx) {
+    if (ctx.state === 'running') {
+      startBgmLoop();
+    } else if (ctx.state === 'suspended') {
+      void ctx.resume().then(syncBgmPlayback).catch(() => {});
+    }
   }
 }
 
@@ -585,30 +652,33 @@ function sfxReady(): { c: AudioContext; bus: GainNode; t: number } | null {
   if (!prefs.sfxEnabled) return null;
   const c = ensureContext();
   if (!c || !sfxGain) return null;
-  return { c, bus: sfxGain, t: c.currentTime + 0.005 };
+  if (c.state === 'suspended') {
+    void c.resume().then(syncBgmPlayback).catch(() => {});
+  }
+  return { c, bus: sfxGain, t: c.currentTime + 0.015 };
 }
 
 export function playUiTap(): void {
   const s = sfxReady();
   if (!s) return;
-  playKalimba(76, s.t, 0.09, 0.24, s.bus);
+  playKalimba(76, s.t, 0.1, 0.44, s.bus);
 }
 
 export function playShopSwitch(): void {
   const s = sfxReady();
   if (!s) return;
   // Two quick footsteps + soft street breeze whoosh
-  playWoodKick(s.t, 0.14, s.bus);
-  playWoodKick(s.t + 0.12, 0.11, s.bus);
-  playBrushShaker(s.t + 0.04, 0.12, s.bus, 1800);
+  playWoodKick(s.t, 0.34, s.bus);
+  playWoodKick(s.t + 0.12, 0.28, s.bus);
+  playBrushShaker(s.t + 0.04, 0.28, s.bus, 1800);
 }
 
 export function playOrderFood(): void {
   const s = sfxReady();
   if (!s) return;
   // Cheerful kopitiam order ding + warm coin ping
-  playKalimba(84, s.t, 0.32, 0.28, s.bus);
-  playKalimba(91, s.t + 0.09, 0.42, 0.24, s.bus);
+  playKalimba(84, s.t, 0.34, 0.5, s.bus);
+  playKalimba(91, s.t + 0.09, 0.44, 0.46, s.bus);
 }
 
 export function playCongee(): void {
@@ -616,39 +686,39 @@ export function playCongee(): void {
   if (!s) return;
   // Cozy warm ceramic soup chime
   for (const [i, n] of [67, 71, 74, 79].entries()) {
-    playRhodes(n, s.t + i * 0.06, 0.65, 0.18, s.bus);
+    playRhodes(n, s.t + i * 0.06, 0.68, 0.34, s.bus);
   }
 }
 
 export function playWardrobeEquip(): void {
   const s = sfxReady();
   if (!s) return;
-  playBrushShaker(s.t, 0.16, s.bus, 2600);
-  playKalimba(79, s.t + 0.04, 0.18, 0.22, s.bus);
+  playBrushShaker(s.t, 0.3, s.bus, 2600);
+  playKalimba(79, s.t + 0.04, 0.2, 0.44, s.bus);
 }
 
 export function playWardrobeBuy(): void {
   const s = sfxReady();
   if (!s) return;
-  playKalimba(88, s.t, 0.22, 0.26, s.bus);
-  playKalimba(91, s.t + 0.08, 0.26, 0.28, s.bus);
-  playKalimba(95, s.t + 0.16, 0.34, 0.3, s.bus);
-  playRhodes(79, s.t + 0.18, 0.58, 0.16, s.bus);
+  playKalimba(88, s.t, 0.24, 0.48, s.bus);
+  playKalimba(91, s.t + 0.08, 0.28, 0.52, s.bus);
+  playKalimba(95, s.t + 0.16, 0.36, 0.54, s.bus);
+  playRhodes(79, s.t + 0.18, 0.62, 0.32, s.bus);
 }
 
 export function playCoins(): void {
   const s = sfxReady();
   if (!s) return;
-  playKalimba(93, s.t, 0.18, 0.24, s.bus);
-  playKalimba(96, s.t + 0.07, 0.2, 0.26, s.bus);
-  playKalimba(100, s.t + 0.14, 0.28, 0.26, s.bus);
+  playKalimba(93, s.t, 0.2, 0.46, s.bus);
+  playKalimba(96, s.t + 0.07, 0.22, 0.48, s.bus);
+  playKalimba(100, s.t + 0.14, 0.3, 0.5, s.bus);
 }
 
 export function playError(): void {
   const s = sfxReady();
   if (!s) return;
-  playRimshot(s.t, 0.26, s.bus, 310);
-  playRimshot(s.t + 0.09, 0.22, s.bus, 240);
+  playRimshot(s.t, 0.48, s.bus, 310);
+  playRimshot(s.t + 0.09, 0.42, s.bus, 240);
 }
 
 export function playAf1Alarm(): void {
@@ -707,11 +777,11 @@ export function playPushPulse(zone: 'under' | 'perfect' | 'over'): void {
   const s = sfxReady();
   if (!s) return;
   if (zone === 'perfect') {
-    playKalimba(79, s.t, 0.11, 0.15, s.bus);
+    playKalimba(79, s.t, 0.12, 0.3, s.bus);
   } else if (zone === 'over') {
-    playRimshot(s.t, 0.14, s.bus, 980);
+    playRimshot(s.t, 0.28, s.bus, 980);
   } else {
-    playWoodKick(s.t, 0.09, s.bus);
+    playWoodKick(s.t, 0.22, s.bus);
   }
 }
 
@@ -752,7 +822,7 @@ export function playRevealPop(): void {
 
   // Turntable sparkle arpeggio
   for (const [i, n] of [72, 76, 79, 84, 88].entries()) {
-    playKalimba(n, s.t + 0.08 + i * 0.065, 0.38, 0.2, s.bus);
+    playKalimba(n, s.t + 0.08 + i * 0.065, 0.38, 0.38, s.bus);
   }
 }
 
@@ -806,13 +876,13 @@ export function playAppraiseVerdict(score: number): void {
     // Golden jazz major-9 triumph fanfare
     const notes = [60, 64, 67, 71, 74, 79];
     for (const [i, n] of notes.entries()) {
-      playRhodes(n, s.t + i * 0.06, 0.95, 0.2, s.bus);
+      playRhodes(n, s.t + i * 0.06, 0.95, 0.34, s.bus);
     }
-    playKalimba(91, s.t + 0.35, 0.55, 0.22, s.bus);
+    playKalimba(91, s.t + 0.35, 0.55, 0.42, s.bus);
   } else if (score >= 50) {
     // Polite warm salon chord
     for (const n of [60, 64, 67, 71]) {
-      playRhodes(n, s.t, 0.75, 0.18, s.bus);
+      playRhodes(n, s.t, 0.75, 0.32, s.bus);
     }
   } else {
     // Classic comedic descending muted brass ("wah-wah-wah-waaaah")

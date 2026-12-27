@@ -98,4 +98,90 @@ describe('soundEngine', () => {
     expect(() => playAppraiseVerdict(25)).not.toThrow();
     expect(() => playContainerSeal()).not.toThrow();
   });
+
+  it('starts BGM loop automatically after async AudioContext.resume() resolves', async () => {
+    const makeParam = () => ({
+      value: 0,
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+      cancelScheduledValues: vi.fn(),
+      setTargetAtTime: vi.fn(),
+    });
+    const makeNode = () => ({
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+      gain: makeParam(),
+      frequency: makeParam(),
+      detune: makeParam(),
+      Q: makeParam(),
+      threshold: makeParam(),
+      knee: makeParam(),
+      ratio: makeParam(),
+      attack: makeParam(),
+      release: makeParam(),
+      delayTime: makeParam(),
+      type: '',
+      buffer: null,
+      loop: false,
+    });
+
+    const stateListeners: Array<() => void> = [];
+    const mockCtx = {
+      state: 'suspended' as 'suspended' | 'running',
+      currentTime: 0,
+      sampleRate: 44100,
+      destination: {},
+      createGain: vi.fn(() => makeNode()),
+      createOscillator: vi.fn(() => makeNode()),
+      createBiquadFilter: vi.fn(() => makeNode()),
+      createDynamicsCompressor: vi.fn(() => makeNode()),
+      createDelay: vi.fn(() => makeNode()),
+      createBufferSource: vi.fn(() => makeNode()),
+      createBuffer: vi.fn((_c: number, len: number) => ({
+        getChannelData: () => new Float32Array(len),
+      })),
+      addEventListener: vi.fn((evt: string, fn: () => void) => {
+        if (evt === 'statechange') stateListeners.push(fn);
+      }),
+      resume: vi.fn(async () => {
+        await Promise.resolve();
+        mockCtx.state = 'running';
+        for (const fn of stateListeners) fn();
+      }),
+      suspend: vi.fn(async () => {
+        mockCtx.state = 'suspended';
+      }),
+    };
+
+    const setIntervalSpy = vi.fn(() => 42);
+    const clearIntervalSpy = vi.fn();
+
+    vi.resetModules();
+    vi.stubGlobal('window', {
+      localStorage: makeStorage(),
+      AudioContext: class {
+        constructor() {
+          return mockCtx;
+        }
+      },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      setInterval: setIntervalSpy,
+      clearInterval: clearIntervalSpy,
+    });
+
+    const mod = await import('../soundEngine');
+    mod.setBgmScene('day');
+    // Trigger context creation + async resume via first user SFX
+    mod.playUiTap();
+    await new Promise((r) => setTimeout(r, 15));
+
+    expect(mockCtx.resume).toHaveBeenCalled();
+    expect(setIntervalSpy).toHaveBeenCalledTimes(1);
+    mod.setBgmScene('none');
+    expect(clearIntervalSpy).toHaveBeenCalledWith(42);
+  });
 });
