@@ -21,6 +21,8 @@ import {
   canGoToToilet,
   getMinToiletFullness,
   hasEatenCongeeToday,
+  OVER_EAT_BASE_THRESHOLD,
+  UNDER_EAT_THRESHOLD,
 } from '../engine/nutrition';
 import type {
   ConsumedFood,
@@ -82,6 +84,7 @@ export function ShopStreetPanel({
   const activeShop = activeShopId ? SHOPS.find((s) => s.id === activeShopId) ?? null : null;
 
   const isFull = fullness >= maxFullness;
+  const overEatThreshold = Math.max(OVER_EAT_BASE_THRESHOLD, maxFullness);
   const fullnessPct = maxFullness > 0 ? Math.min(100, Math.round((fullness / maxFullness) * 100)) : 0;
   const minToiletFullness = getMinToiletFullness(maxFullness);
   const canToilet = canGoToToilet(fullness, maxFullness);
@@ -262,6 +265,8 @@ export function ShopStreetPanel({
             <div className="inline-alert inline-alert--warn">{t.shops.fullHint}</div>
           ) : !canAfford ? (
             <div className="inline-alert inline-alert--error">{t.shops.brokeHint}</div>
+          ) : fullness + fullnessGain > overEatThreshold ? (
+            <div className="inline-alert inline-alert--error">{t.alerts.overeatWarn}</div>
           ) : null}
 
           <button
@@ -440,7 +445,15 @@ export function ShopStreetPanel({
               </span>
               <span className="poop-charge-btn__meta tabular">
                 {canToilet
-                  ? `${fullness}/${maxFullness} (${fullnessPct}%)`
+                  ? fullness > overEatThreshold
+                    ? lang === 'zh'
+                      ? `🏥 ${fullness}/${maxFullness} • 看医生 -RM10`
+                      : `🏥 ${fullness}/${maxFullness} • Doctor -RM10`
+                    : fullness < UNDER_EAT_THRESHOLD
+                      ? lang === 'zh'
+                        ? `${fullness}/${maxFullness} • ⚠️偷吃 -RM6`
+                        : `${fullness}/${maxFullness} • ⚠️Hungry -RM6`
+                      : `${fullness}/${maxFullness} (${fullnessPct}%)`
                   : lang === 'zh'
                     ? `${fullness}/${maxFullness} • 还差 +${needForToilet}`
                     : `${fullness}/${maxFullness} • +${needForToilet} to go`}

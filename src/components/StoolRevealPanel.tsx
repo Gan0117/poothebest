@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Archive, Award, Coins, Droplets, Sparkles, UserCheck } from 'lucide-react';
 import { getBlindRevealDescription, getBristolInfo, I18N } from '../data/i18n';
-import { getPoorStreakPenaltyPct, isPoorStool } from '../engine/nutrition';
+import { getPoorStreakPenaltyPct, isPoorStool, type FullnessPenaltyResult } from '../engine/nutrition';
 import type {
   Language,
   MinigameResult,
@@ -31,6 +31,7 @@ interface StoolRevealPanelProps {
   isGuest: boolean;
   rankBonusPct: number;
   poorStoolStreak: number;
+  fullnessPenalty: FullnessPenaltyResult;
   activeEffect: StoolPassiveEffect | null;
   currentRanked: RankingEntry | null;
   bagCount: number;
@@ -58,6 +59,7 @@ export function StoolRevealPanel({
   isGuest,
   rankBonusPct,
   poorStoolStreak,
+  fullnessPenalty,
   activeEffect,
   currentRanked,
   bagCount,
@@ -288,7 +290,24 @@ export function StoolRevealPanel({
         </div>
       </div>
 
-      {/* Next-day AF1 / AF2 debuff notices */}
+      {/* Next-day AF1 / AF2 debuff & fullness penalty notices */}
+      {fullnessPenalty.kind !== 'none' && (
+        <div
+          className={`inline-alert ${
+            fullnessPenalty.kind === 'overeat' ? 'inline-alert--error' : 'inline-alert--warn'
+          }`}
+        >
+          <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+          <div>
+            <strong>
+              {fullnessPenalty.kind === 'overeat' ? t.alerts.overeatTitle : t.alerts.undereatTitle}
+            </strong>
+            <div>
+              {fullnessPenalty.kind === 'overeat' ? t.alerts.overeatBody : t.alerts.undereatBody}
+            </div>
+          </div>
+        </div>
+      )}
       {evaluation.af1Triggered && (
         <div className="inline-alert inline-alert--error">
           <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -457,6 +476,25 @@ export function StoolRevealPanel({
                 ? '哗啦啦冲干净啦，零用钱稳稳入袋！'
                 : 'Swirl & sparkle! Cash safely in your kopi wallet.'}
             </p>
+            {fullnessPenalty.amountRm > 0 && (
+              <p
+                className="tabular"
+                style={{
+                  margin: '5px 0 0',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: fullnessPenalty.kind === 'overeat' ? 'var(--cili-dark)' : 'var(--durian-ink)',
+                }}
+              >
+                {fullnessPenalty.kind === 'overeat'
+                  ? lang === 'zh'
+                    ? `🏥 结算已扣看医生费用 -RM ${fullnessPenalty.amountRm.toFixed(2)}`
+                    : `🏥 Doctor visit deducted on settlement: -RM ${fullnessPenalty.amountRm.toFixed(2)}`
+                  : lang === 'zh'
+                    ? `🍜 结算已扣偷吃宵夜费用 -RM ${fullnessPenalty.amountRm.toFixed(2)}`
+                    : `🍜 Midnight snack deducted on settlement: -RM ${fullnessPenalty.amountRm.toFixed(2)}`}
+              </p>
+            )}
             {poorStoolStreak > 0 && (
               <p
                 className="tabular"

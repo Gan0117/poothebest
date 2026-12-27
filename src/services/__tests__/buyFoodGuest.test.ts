@@ -342,4 +342,108 @@ describe('buyFood persistence & invariants (guest mode)', () => {
     });
     await expect(sellAppraisedStool(rankedRec.record.id)).rejects.toThrow(/ranked/i);
   });
+
+  it('applies -RM 6 undereat and -RM 10 overeat penalties on settlement and clamps wallet >= 0', async () => {
+    await signInAsGuest('Penalty Boss', 'male', {
+      hairStyle: 'short',
+      hairColor: '#2B1B12',
+      topStyle: 'tshirt',
+      topColor: '#38B75D',
+      bottomStyle: 'shorts',
+      bottomColor: '#3A4F7A',
+      accessory: 'none',
+      gear: 'none',
+      shoeStyle: 'sneakers',
+      shoeColor: '#3A2416',
+    }, 'en');
+
+    // Day 1: Undereat (free congee = 35 < 50) -> -RM 6.00 on settlement
+    await buyFood('free_plain_congee', null, 'breakfast');
+    const under = await completeDayStool({
+      dayNumber: 1,
+      bristolType: 3,
+      colorVariant: 'brown',
+      healthScore: 60,
+      minigameStats: {
+        underSec: 1,
+        perfectSec: 4,
+        overSec: 1,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      mealsSummary: [],
+      af1Triggered: false,
+      af2Triggered: false,
+      actionTaken: 'flushed',
+      flushEarnings: 0,
+      appraisalFee: 0,
+      critiqueEn: '',
+      critiqueZh: '',
+      passiveEffectCode: 'health_plus_3',
+      passiveEffectValue: 3,
+    });
+    const expectedAfterUnder = Math.max(0, Math.round((30 + under.record.flushEarnings - 6) * 100) / 100);
+    expect(under.profile.money).toBe(expectedAfterUnder);
+
+    // Day 2: Overeat (44 + 35 + 24 = 103 > 100) -> -RM 10.00 doctor bill on settlement
+    const m1 = await buyFood('cr_roasted_chicken_rice', 'fresh', 'breakfast');
+    const m2 = await buyFood('free_plain_congee', null, 'lunch');
+    const m3 = await buyFood('cf_white_rice', null, 'dinner');
+    expect(m1.dailyMeals.length + m2.dailyMeals.length + m3.dailyMeals.length).toBeGreaterThan(0);
+    const over = await completeDayStool({
+      dayNumber: 2,
+      bristolType: 3,
+      colorVariant: 'brown',
+      healthScore: 60,
+      minigameStats: {
+        underSec: 1,
+        perfectSec: 4,
+        overSec: 1,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      mealsSummary: [],
+      af1Triggered: false,
+      af2Triggered: false,
+      actionTaken: 'flushed',
+      flushEarnings: 0,
+      appraisalFee: 0,
+      critiqueEn: '',
+      critiqueZh: '',
+      passiveEffectCode: 'health_plus_3',
+      passiveEffectValue: 3,
+    });
+    const expectedAfterOver = Math.max(0, Math.round((m3.money + over.record.flushEarnings - 10) * 100) / 100);
+    expect(over.profile.money).toBe(expectedAfterOver);
+
+    // Day 3: Low wallet clamp (spend down, appraise, undereat -RM 6 -> never negative)
+    await buyFood('free_plain_congee', null, 'breakfast');
+    const clamped = await completeDayStool({
+      dayNumber: 3,
+      bristolType: 3,
+      colorVariant: 'brown',
+      healthScore: 60,
+      minigameStats: {
+        underSec: 1,
+        perfectSec: 4,
+        overSec: 1,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      mealsSummary: [],
+      af1Triggered: false,
+      af2Triggered: false,
+      actionTaken: 'appraised',
+      flushEarnings: 0,
+      appraisalFee: over.profile.money,
+      critiqueEn: '',
+      critiqueZh: '',
+      passiveEffectCode: 'health_plus_3',
+      passiveEffectValue: 3,
+    });
+    expect(clamped.profile.money).toBe(0);
+  });
 });

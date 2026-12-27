@@ -80,6 +80,11 @@ export interface I18nStrings {
     af2Body: string;
     hemorrhoidTitle: string;
     hemorrhoidBody: string;
+    overeatTitle: string;
+    overeatBody: string;
+    undereatTitle: string;
+    undereatBody: string;
+    overeatWarn: string;
   };
   minigame: {
     title: string;
@@ -328,6 +333,11 @@ export const I18N: Record<Language, I18nStrings> = {
       af2Body: 'Not enough greens today. Tomorrow you gotta push extra hard!',
       hemorrhoidTitle: 'WALAO! Butt Pain!',
       hemorrhoidBody: 'Too much force! The green zone just shrank!',
+      overeatTitle: 'Overate — Doctor Visit -RM 10.00',
+      overeatBody: 'Stuffed past your limit! Clinic visit costs -RM 10.00 on settlement.',
+      undereatTitle: 'Too Hungry — Midnight Snack -RM 6.00',
+      undereatBody: 'Under 50 fullness! You snuck a late-night snack for -RM 6.00 on settlement.',
+      overeatWarn: 'Careful! This dish pushes you over your limit (Doctor visit -RM 10).',
     },
     minigame: {
       title: 'Night Toilet Sprint',
@@ -574,6 +584,11 @@ export const I18N: Record<Language, I18nStrings> = {
       af2Body: '今天青菜吃太少，明天拉屎要用吃奶的力气咯！',
       hemorrhoidTitle: '哇老！屁股好痛！',
       hemorrhoidBody: '用力过猛啦，最佳绿区缩水了！',
+      overeatTitle: '吃超标闹肚子 • 看医生 -RM 10.00',
+      overeatBody: '吃撑爆表啦！结算时需付医药费 -RM 10.00。',
+      undereatTitle: '吃太少饿坏 • 偷吃宵夜 -RM 6.00',
+      undereatBody: '饱腹度少过 50！半夜忍不住偷吃花掉 -RM 6.00。',
+      overeatWarn: '小心！吃完会爆表闹肚子（结算看医生 -RM 10）。',
     },
     minigame: {
       title: '夜晚冲刺六秒',

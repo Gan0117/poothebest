@@ -30,13 +30,18 @@ import {
   BAG_SLOT_COST_RM,
   BASE_APPRAISAL_FEE,
   BASE_MAX_FULLNESS,
+  OVER_EAT_BASE_THRESHOLD,
+  OVER_EAT_PENALTY_RM,
   STARTING_BAG_CAPACITY,
   STARTING_MONEY,
+  UNDER_EAT_PENALTY_RM,
+  UNDER_EAT_THRESHOLD,
   aggregateNutrition,
   canGoToToilet,
   checkAf1Triggered,
   checkAf2LowFiber,
   computeSellAppraisedEarnings,
+  getFullnessPenalty,
   computeFlushEarnings,
   computeStoolMetrics,
   evaluateDailyStool,
@@ -630,5 +635,41 @@ describe('stool status archetypes & appraiser critiques', () => {
     );
     expect(unowned.map((i) => i.id).sort()).toEqual(['acc:cap', 'gear:scarf', 'top:hoodie']);
     expect(getTotalCosmeticCost(unowned)).toBe(18 + 10 + 15);
+  });
+
+  it('computes overeat (-RM10) and undereat (-RM6) fullness penalties with AF1 and Roomy Belly handling', () => {
+    expect(UNDER_EAT_THRESHOLD).toBe(50);
+    expect(UNDER_EAT_PENALTY_RM).toBe(6);
+    expect(OVER_EAT_BASE_THRESHOLD).toBe(100);
+    expect(OVER_EAT_PENALTY_RM).toBe(10);
+
+    // Normal day (maxFullness = 100)
+    expect(getFullnessPenalty(35, 100, false)).toEqual({
+      kind: 'undereat',
+      amountRm: 6,
+      fullness: 35,
+      threshold: 50,
+    });
+    expect(getFullnessPenalty(49, 100, false).kind).toBe('undereat');
+    expect(getFullnessPenalty(50, 100, false).kind).toBe('none');
+    expect(getFullnessPenalty(100, 100, false).kind).toBe('none');
+    expect(getFullnessPenalty(101, 100, false)).toEqual({
+      kind: 'overeat',
+      amountRm: 10,
+      fullness: 101,
+      threshold: 100,
+    });
+
+    // AF1 emergency exempts undereat snack penalty
+    expect(getFullnessPenalty(20, 100, true).kind).toBe('none');
+
+    // Roomy Belly +10 raises overeat ceiling to 110
+    expect(getFullnessPenalty(105, 110, false).kind).toBe('none');
+    expect(getFullnessPenalty(111, 110, false)).toEqual({
+      kind: 'overeat',
+      amountRm: 10,
+      fullness: 111,
+      threshold: 110,
+    });
   });
 });

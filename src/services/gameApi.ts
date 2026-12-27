@@ -6,6 +6,7 @@ import {
   computeFlushEarnings,
   computeSellAppraisedEarnings,
   getEffectiveFullness,
+  getFullnessPenalty,
   getMaxFullness,
   hasEatenCongeeToday,
   isPoorStool,
@@ -873,6 +874,7 @@ export async function completeDayStool(
     }
   }
 
+  const fullnessPenalty = getFullnessPenalty(curFull, maxFull, payload.af1Triggered);
   let nextMoney = guest.profile.money;
   if (payload.actionTaken === 'flushed') {
     nextMoney = roundRm(nextMoney + flushEarnings);
@@ -881,6 +883,9 @@ export async function completeDayStool(
       throw new Error('Insufficient funds for appraisal.');
     }
     nextMoney = roundRm(nextMoney - appraisalFee);
+  }
+  if (fullnessPenalty.amountRm > 0) {
+    nextMoney = Math.max(0, roundRm(nextMoney - fullnessPenalty.amountRm));
   }
 
   const record: StoolRecord = {

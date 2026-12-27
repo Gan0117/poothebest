@@ -17,6 +17,10 @@ import { TOTAL_DURATION_SEC } from './toiletGauge';
 export const BASE_MAX_FULLNESS = 100;
 export const AF1_MAX_FULLNESS = 70;
 export const MIN_TOILET_FULLNESS_RATIO = 0.3;
+export const UNDER_EAT_THRESHOLD = 50;
+export const UNDER_EAT_PENALTY_RM = 6;
+export const OVER_EAT_BASE_THRESHOLD = 100;
+export const OVER_EAT_PENALTY_RM = 10;
 export const BASE_APPRAISAL_FEE = 12;
 export const APPRAISER_BUYBACK_PRICE_RM = 5;
 export const STARTING_MONEY = 30;
@@ -36,6 +40,28 @@ export function canGoToToilet(fullness: number, maxFullness: number): boolean {
 
 export function isPoorStool(bristolType: BristolType, healthScore: number): boolean {
   return bristolType <= 2 || bristolType >= 6 || healthScore < 50;
+}
+
+export interface FullnessPenaltyResult {
+  kind: 'none' | 'overeat' | 'undereat';
+  amountRm: number;
+  fullness: number;
+  threshold: number;
+}
+
+export function getFullnessPenalty(
+  fullness: number,
+  maxFullness: number,
+  af1Triggered = false,
+): FullnessPenaltyResult {
+  const overThreshold = Math.max(OVER_EAT_BASE_THRESHOLD, maxFullness);
+  if (fullness > overThreshold) {
+    return { kind: 'overeat', amountRm: OVER_EAT_PENALTY_RM, fullness, threshold: overThreshold };
+  }
+  if (!af1Triggered && fullness < UNDER_EAT_THRESHOLD) {
+    return { kind: 'undereat', amountRm: UNDER_EAT_PENALTY_RM, fullness, threshold: UNDER_EAT_THRESHOLD };
+  }
+  return { kind: 'none', amountRm: 0, fullness, threshold: overThreshold };
 }
 
 export function getPoorStreakPenaltyPct(streak: number): number {

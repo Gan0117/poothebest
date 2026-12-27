@@ -23,8 +23,10 @@ import {
   evaluateDailyStool,
   getAppraisalFee,
   getEffectiveFullness,
+  getFullnessPenalty,
   getMaxFullness,
   hasEatenCongeeToday,
+  OVER_EAT_BASE_THRESHOLD,
 } from './engine/nutrition';
 import { StageCanvas, type SceneMode } from './scene/StageCanvas';
 import {
@@ -537,6 +539,16 @@ export default function App() {
         if (checkAf1Triggered(nextFoods, activeEffect)) {
           setActiveShopId(null);
           setPhase('af1_alert');
+          return;
+        }
+
+        const nextFull = getEffectiveFullness(nextFoods);
+        if (nextFull > Math.max(OVER_EAT_BASE_THRESHOLD, maxFullness)) {
+          showToast(
+            lang === 'zh'
+              ? '🏥 吃撑啦！闹肚子看医生，结算扣 -RM 10'
+              : '🏥 Overate! Doctor visit on settlement: -RM 10',
+          );
           return;
         }
 
@@ -1138,6 +1150,11 @@ export default function App() {
                     isGuest={profile.isGuest}
                     rankBonusPct={rankBonusPct}
                     poorStoolStreak={revealStartStreak}
+                    fullnessPenalty={getFullnessPenalty(
+                      getEffectiveFullness(consumedFoods),
+                      maxFullness,
+                      evaluation.af1Triggered,
+                    )}
                     activeEffect={activeEffect}
                     currentRanked={activeRankedStool}
                     bagCount={bagStools.length}
