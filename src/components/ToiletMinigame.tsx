@@ -124,63 +124,96 @@ export function ToiletMinigame({
   const isPainFlashing = gauge.painPulse > 0.15;
 
   return (
-    <div className="stack-md">
-      <div className="row-between">
-        <div>
-          <h2 style={{ margin: 0, fontSize: '1.15rem' }}>🚽 {t.minigame.title}</h2>
-          <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.8rem' }}>
-            {t.minigame.subtitle}
-          </p>
-        </div>
+    <div className="stack-sm">
+      {/* Dark Arcade Rhythm Console */}
+      <div className="arcade-console">
+        <div className="row-between">
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem', color: '#fff' }}>
+              🚽 {t.minigame.title}
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: '0.74rem', color: 'rgba(247,249,252,0.68)' }}>
+              {t.minigame.subtitle}
+            </p>
+          </div>
 
-        <span
-          className={`pill ${timeLeft <= 3 ? 'pill--danger' : 'pill--amber'}`}
-          style={{ fontSize: '1rem', padding: '6px 12px' }}
-          aria-live="off"
-        >
-          <Timer size={16} />
-          <span>{timeLeft.toFixed(1)}s</span>
-        </span>
-      </div>
-
-      {hasAf2Debuff && (
-        <div className="inline-alert inline-alert--warn">
-          <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
-          <span>{t.minigame.af2Active}</span>
-        </div>
-      )}
-
-      {isPainFlashing && (
-        <div className="inline-alert inline-alert--error" role="alert">
-          <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
-          <span>
-            {t.alerts.hemorrhoidTitle} {t.alerts.hemorrhoidBody}
+          <span
+            className={`arcade-timer ${timeLeft <= 3 ? 'arcade-timer--urgent' : ''}`}
+            aria-live="off"
+          >
+            <Timer size={16} />
+            <span>{timeLeft.toFixed(1)}s</span>
           </span>
         </div>
-      )}
 
-      <div className="toy-card stack-sm">
+        {hasAf2Debuff && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 9px',
+              borderRadius: 10,
+              background: 'rgba(255, 184, 0, 0.16)',
+              border: '1px solid rgba(255, 184, 0, 0.45)',
+              color: '#ffe08a',
+              fontSize: '0.73rem',
+              fontWeight: 700,
+            }}
+          >
+            <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+            <span>{t.minigame.af2Active}</span>
+          </div>
+        )}
+
+        {isPainFlashing && (
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 9px',
+              borderRadius: 10,
+              background: 'rgba(255, 46, 84, 0.25)',
+              border: '1px solid var(--cili)',
+              color: '#ffd6de',
+              fontSize: '0.73rem',
+              fontWeight: 700,
+            }}
+          >
+            <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+            <span>
+              {t.alerts.hemorrhoidTitle} {t.alerts.hemorrhoidBody}
+            </span>
+          </div>
+        )}
+
         <div className="row-between">
           <span
             className={`pill ${
               currentZone === 'perfect'
-                ? 'pill--emerald'
+                ? 'pill--pandan-solid'
                 : currentZone === 'over'
-                  ? 'pill--danger'
+                  ? 'pill--cili-solid'
                   : 'pill--sky'
             }`}
-            style={{ fontSize: '0.84rem' }}
+            style={{ fontSize: '0.74rem' }}
           >
             {zoneLabel}
           </span>
-          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--espresso-soft)' }}>
+          <span
+            className="tabular"
+            style={{ fontSize: '0.72rem', fontWeight: 700, color: 'rgba(247,249,252,0.74)' }}
+          >
             {lang === 'zh'
-              ? `绿区宽度 ${Math.round(gauge.perfectZoneWidth * 100)}%`
+              ? `绿区 ${Math.round(gauge.perfectZoneWidth * 100)}%`
               : `Zone ${Math.round(gauge.perfectZoneWidth * 100)}%`}
             {gauge.hemorrhoidCount > 0 ? ` • 💢 ${gauge.hemorrhoidCount}` : ''}
           </span>
         </div>
 
+        {/* Glowing Horizontal Pressure Track */}
         <div
           className="gauge-track"
           role="meter"
@@ -191,7 +224,7 @@ export function ToiletMinigame({
         >
           <div className="gauge-zone-under" style={{ width: `${lowBound * 100}%` }} />
           <div
-            className="gauge-zone-perfect"
+            className={`gauge-zone-perfect ${isPainFlashing ? 'gauge-zone-perfect--hurt' : ''}`}
             style={{
               left: `${lowBound * 100}%`,
               width: `${(highBound - lowBound) * 100}%`,
@@ -210,24 +243,54 @@ export function ToiletMinigame({
           />
         </div>
 
-        <div
-          className="row-between"
-          style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--espresso-soft)' }}
-        >
-          <span>{t.minigame.zoneUnder}</span>
-          <span style={{ color: 'var(--emerald)' }}>
-            {t.minigame.zonePerfect}: {gauge.perfectSec.toFixed(1)}s
-          </span>
-          <span style={{ color: 'var(--danger)' }}>
-            {t.minigame.zoneOver}: {gauge.overSec.toFixed(1)}s
-          </span>
+        {/* Live Telemetry Counters */}
+        <div className="arcade-stat-grid">
+          <div className="arcade-stat">
+            <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#93b4f8' }}>
+              {t.minigame.zoneUnder}
+            </div>
+            <div className="font-display tabular" style={{ fontSize: '0.88rem', fontWeight: 800 }}>
+              {gauge.underSec.toFixed(1)}s
+            </div>
+          </div>
+          <div
+            className="arcade-stat"
+            style={{ borderColor: 'rgba(0, 184, 148, 0.4)', background: 'rgba(0, 184, 148, 0.14)' }}
+          >
+            <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#5ef2d1' }}>
+              {t.minigame.zonePerfect}
+            </div>
+            <div
+              className="font-display tabular"
+              style={{ fontSize: '0.88rem', fontWeight: 800, color: '#5ef2d1' }}
+            >
+              {gauge.perfectSec.toFixed(1)}s
+            </div>
+          </div>
+          <div
+            className="arcade-stat"
+            style={{ borderColor: 'rgba(255, 46, 84, 0.4)', background: 'rgba(255, 46, 84, 0.14)' }}
+          >
+            <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#ff8da2' }}>
+              {t.minigame.zoneOver}
+            </div>
+            <div
+              className="font-display tabular"
+              style={{ fontSize: '0.88rem', fontWeight: 800, color: '#ff8da2' }}
+            >
+              {gauge.overSec.toFixed(1)}s
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="stack-xs" style={{ marginTop: 4 }}>
+      {/* Oversized Sambal-Coral Arcade Push Pad */}
+      <div className="stack-xs" style={{ marginTop: 2 }}>
         <button
           type="button"
-          className={`push-big-btn ${pressing ? 'push-big-btn--pressing' : ''} ${isPainFlashing ? 'push-big-btn--danger' : ''}`}
+          className={`push-pad ${pressing ? 'push-pad--pressing' : ''} ${
+            isPainFlashing ? 'push-pad--danger' : ''
+          }`}
           onPointerDown={(e) => {
             e.preventDefault();
             try {
@@ -247,9 +310,9 @@ export function ToiletMinigame({
         <div
           style={{
             textAlign: 'center',
-            fontSize: '0.78rem',
+            fontSize: '0.75rem',
             fontWeight: 600,
-            color: 'var(--espresso-soft)',
+            color: 'var(--ink-soft)',
           }}
         >
           {t.minigame.holdHint}

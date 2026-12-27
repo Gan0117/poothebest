@@ -47,88 +47,91 @@ export function TopHud({
   const [showBuffPopover, setShowBuffPopover] = useState(false);
 
   const pct = maxFullness > 0 ? Math.min(100, Math.round((fullness / maxFullness) * 100)) : 0;
+  const dockNight = isNight ? 'dock-btn--night' : '';
 
   return (
     <header className="top-hud">
-      <div className="top-hud__row">
-        <div className="top-hud__stats">
-          <span className="hud-chip hud-chip--day">
-            {t.hud.day} {profile.currentDay}
-          </span>
-          <span className="hud-chip hud-chip--money">
-            RM {profile.money.toFixed(2)}
-          </span>
-        </div>
-
-        <div className="top-hud__actions">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onToggleLang}
-            aria-label={lang === 'en' ? 'Switch to Chinese' : 'Switch to English'}
-          >
-            {t.langToggle}
-          </button>
-
-          {canToggleDayNight && (
-            <button
-              type="button"
-              className="icon-btn icon-btn--amber"
-              onClick={onToggleNight}
-              aria-label={isNight ? t.dayMode : t.nightMode}
-              title={isNight ? t.dayMode : t.nightMode}
-            >
-              {isNight ? <Moon size={15} /> : <Sun size={15} />}
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onOpenAvatar}
-            aria-label={t.hud.avatar}
-            title={t.hud.avatar}
-          >
-            <Shirt size={15} />
-          </button>
-
-          <button
-            type="button"
-            className="icon-btn icon-btn--amber"
-            onClick={onOpenLeaderboard}
-            aria-label={t.hud.ranking}
-            title={t.hud.ranking}
-          >
-            <Trophy size={15} />
-          </button>
-
-          {profile.isGuest ? (
-            <button
-              type="button"
-              className="icon-btn icon-btn--emerald"
-              onClick={onOpenUpgrade}
-              aria-label={t.auth.upgradeBtn}
-              title={t.auth.upgradeBtn}
-            >
-              <UserCheck size={15} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onSignOut}
-              aria-label={t.auth.signOut}
-              title={t.auth.signOut}
-            >
-              <LogOut size={15} />
-            </button>
-          )}
-        </div>
+      {/* Top-Left Sleek Dark-Ink Status Capsule */}
+      <div className={`hud-status-capsule ${isNight ? 'hud-status-capsule--night' : ''}`}>
+        <span className="hud-day-chip">
+          {t.hud.day} {profile.currentDay}
+        </span>
+        <span className="hud-money-val">RM {profile.money.toFixed(2)}</span>
       </div>
 
-      <div className="hud-subbar">
+      {/* Right-Edge Vertical Floating Icon Dock */}
+      <nav className="hud-dock" aria-label="Quick controls">
+        <button
+          type="button"
+          className={`dock-btn ${dockNight}`}
+          onClick={onToggleLang}
+          aria-label={lang === 'en' ? 'Switch to Chinese' : 'Switch to English'}
+          title={lang === 'en' ? 'Switch to Chinese' : 'Switch to English'}
+        >
+          {t.langToggle}
+        </button>
+
+        {canToggleDayNight && (
+          <button
+            type="button"
+            className={`dock-btn dock-btn--gold ${dockNight}`}
+            onClick={onToggleNight}
+            aria-label={isNight ? t.dayMode : t.nightMode}
+            title={isNight ? t.dayMode : t.nightMode}
+          >
+            {isNight ? <Moon size={15} /> : <Sun size={15} />}
+          </button>
+        )}
+
+        <button
+          type="button"
+          className={`dock-btn ${dockNight}`}
+          onClick={onOpenAvatar}
+          aria-label={t.hud.avatar}
+          title={t.hud.avatar}
+        >
+          <Shirt size={15} />
+        </button>
+
+        <button
+          type="button"
+          className={`dock-btn dock-btn--gold ${dockNight}`}
+          onClick={onOpenLeaderboard}
+          aria-label={t.hud.ranking}
+          title={t.hud.ranking}
+        >
+          <Trophy size={15} />
+        </button>
+
+        {profile.isGuest ? (
+          <button
+            type="button"
+            className="dock-btn dock-btn--pandan"
+            onClick={onOpenUpgrade}
+            aria-label={t.auth.upgradeBtn}
+            title={t.auth.upgradeBtn}
+          >
+            <UserCheck size={15} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`dock-btn ${dockNight}`}
+            onClick={onSignOut}
+            aria-label={t.auth.signOut}
+            title={t.auth.signOut}
+          >
+            <LogOut size={15} />
+          </button>
+        )}
+      </nav>
+
+      {/* Lower-Stage Floating Ribbon (above -20px sheet lip) */}
+      <div className="hud-bottom-ribbon">
         <div
-          className={`fullness-bar-wrap ${profile.debuffAf1MaxFullness ? 'fullness-bar-wrap--af1' : ''}`}
+          className={`fullness-capsule ${isNight ? 'fullness-capsule--night' : ''} ${
+            profile.debuffAf1MaxFullness ? 'fullness-capsule--af1' : ''
+          }`}
           role="progressbar"
           aria-valuenow={fullness}
           aria-valuemin={0}
@@ -136,27 +139,25 @@ export function TopHud({
           aria-label={t.hud.fullness}
         >
           <div
-            className={`fullness-bar-fill ${pct >= 85 ? 'fullness-bar-fill--high' : ''}`}
+            className={`fullness-capsule__fill ${pct >= 85 ? 'fullness-capsule__fill--high' : ''}`}
             style={{ width: `${pct}%` }}
           />
-          <span className="fullness-bar-text">
+          <span className="fullness-capsule__text">
             {t.hud.fullness} {fullness}/{maxFullness}
-            {profile.debuffAf1MaxFullness ? ' (AF1)' : ''}
+            {profile.debuffAf1MaxFullness ? ' !' : ''}
           </span>
         </div>
 
         <button
           type="button"
-          className={`pill ${activeEffect ? 'pill--purple' : ''}`}
-          style={{
-            cursor: 'pointer',
-            background: activeEffect ? 'rgba(242,232,250,0.95)' : 'rgba(253,248,236,0.92)',
-          }}
+          className={`hud-buff-pill ${isNight ? 'hud-buff-pill--night' : ''} ${
+            activeEffect ? 'hud-buff-pill--active' : ''
+          }`}
           onClick={() => setShowBuffPopover((prev) => !prev)}
           aria-expanded={showBuffPopover}
         >
-          <Sparkles size={12} />
-          <span style={{ maxWidth: 118, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Sparkles size={11} style={{ flexShrink: 0 }} />
+          <span className="hud-buff-pill__label">
             {activeEffect
               ? lang === 'zh'
                 ? activeEffect.labelZh
@@ -166,21 +167,24 @@ export function TopHud({
         </button>
 
         {profile.debuffAf1MaxFullness && (
-          <span className="pill pill--danger" title={t.hud.debuffAf1}>
+          <span className="hud-debuff-chip hud-debuff-chip--af1" title={t.hud.debuffAf1}>
             AF1
           </span>
         )}
         {profile.debuffAf2Constipation && (
-          <span className="pill pill--amber-soft" title={t.hud.debuffAf2}>
+          <span className="hud-debuff-chip hud-debuff-chip--af2" title={t.hud.debuffAf2}>
             AF2
           </span>
         )}
       </div>
 
+      {/* Active Buff & Debuff Popover */}
       {showBuffPopover && (
         <div className="buff-popover" role="dialog" aria-label={t.hud.activeBuff}>
-          <div className="row-between" style={{ marginBottom: 4 }}>
-            <strong>{t.hud.activeBuff}</strong>
+          <div className="row-between" style={{ marginBottom: 5 }}>
+            <strong className="font-display" style={{ fontSize: '0.84rem' }}>
+              {t.hud.activeBuff}
+            </strong>
             <button
               type="button"
               className="icon-btn"
@@ -194,29 +198,34 @@ export function TopHud({
           {activeEffect ? (
             <div className="stack-xs">
               <div className="row-center" style={{ flexWrap: 'wrap' }}>
-                <span className="pill pill--purple">{activeEffect.rarity.toUpperCase()}</span>
-                <strong>{lang === 'zh' ? activeEffect.labelZh : activeEffect.labelEn}</strong>
+                <span className="pill pill--keladi-solid">{activeEffect.rarity.toUpperCase()}</span>
+                <strong style={{ fontSize: '0.84rem' }}>
+                  {lang === 'zh' ? activeEffect.labelZh : activeEffect.labelEn}
+                </strong>
               </div>
-              <span className="muted" style={{ fontSize: '0.78rem' }}>
+              <span className="muted" style={{ fontSize: '0.76rem', lineHeight: 1.35 }}>
                 {lang === 'zh' ? activeEffect.descZh : activeEffect.descEn}
               </span>
             </div>
           ) : (
-            <span className="muted" style={{ fontSize: '0.78rem' }}>
+            <span className="muted" style={{ fontSize: '0.76rem', lineHeight: 1.35 }}>
               {lang === 'zh'
                 ? '找大便鉴定师评分并放上排行榜，即可激活被动效果！'
                 : 'Appraise a stool and equip it on your ranked throne to activate its passive buff!'}
             </span>
           )}
           {(profile.debuffAf1MaxFullness || profile.debuffAf2Constipation) && (
-            <div className="stack-xs" style={{ marginTop: 8, paddingTop: 6, borderTop: '1.5px dashed rgba(58,36,22,0.2)' }}>
+            <div
+              className="stack-xs"
+              style={{ marginTop: 8, paddingTop: 7, borderTop: '1.5px dashed var(--hairline-strong)' }}
+            >
               {profile.debuffAf1MaxFullness && (
-                <span style={{ color: 'var(--danger)', fontSize: '0.76rem', fontWeight: 700 }}>
+                <span style={{ color: 'var(--cili-dark)', fontSize: '0.74rem', fontWeight: 700 }}>
                   ⚠️ {t.hud.debuffAf1}
                 </span>
               )}
               {profile.debuffAf2Constipation && (
-                <span style={{ color: '#9c5607', fontSize: '0.76rem', fontWeight: 700 }}>
+                <span style={{ color: 'var(--durian-ink)', fontSize: '0.74rem', fontWeight: 700 }}>
                   ⚠️ {t.hud.debuffAf2}
                 </span>
               )}
@@ -225,8 +234,8 @@ export function TopHud({
           {profile.isGuest && (
             <button
               type="button"
-              className="toy-btn toy-btn--primary toy-btn--sm toy-btn--block"
-              style={{ marginTop: 8 }}
+              className="pop-btn pop-btn--pandan pop-btn--sm pop-btn--block"
+              style={{ marginTop: 9 }}
               onClick={() => {
                 setShowBuffPopover(false);
                 onOpenUpgrade();

@@ -245,14 +245,17 @@ export default function App() {
     setShowAvatarModal(true);
   }, [profile]);
 
-  const handleSaveAvatar = useCallback(async (nextGender: Gender, nextConfig: AvatarConfig) => {
-    const updated = await saveProfile({ gender: nextGender, avatarConfig: nextConfig });
-    setProfile(updated);
-    setPreviewGender(updated.gender);
-    setPreviewAvatar(updated.avatarConfig);
-    setShowAvatarModal(false);
-    showToast(lang === 'zh' ? '造型已保存！' : 'Fresh look saved!');
-  }, [lang, showToast]);
+  const handleSaveAvatar = useCallback(
+    async (nextGender: Gender, nextConfig: AvatarConfig) => {
+      const updated = await saveProfile({ gender: nextGender, avatarConfig: nextConfig });
+      setProfile(updated);
+      setPreviewGender(updated.gender);
+      setPreviewAvatar(updated.avatarConfig);
+      setShowAvatarModal(false);
+      showToast(lang === 'zh' ? '造型已保存！' : 'Fresh look saved!');
+    },
+    [lang, showToast],
+  );
 
   const handleSignOut = useCallback(async () => {
     try {
@@ -486,7 +489,8 @@ export default function App() {
     return 'street';
   }, [phase, activeShopId, revealDecision]);
 
-  const effectiveIsNight = phase === 'toilet' || phase === 'reveal' || phase === 'af1_alert' ? true : isNight;
+  const effectiveIsNight =
+    phase === 'toilet' || phase === 'reveal' || phase === 'af1_alert' ? true : isNight;
   const stageGender = showAvatarModal ? previewGender : profile?.gender ?? authGender;
   const stageAvatar = showAvatarModal ? previewAvatar : profile?.avatarConfig ?? avatarConfig;
 
@@ -495,7 +499,9 @@ export default function App() {
       <main className="app-shell">
         {/* 3D Stage Zone */}
         <section
-          className={`stage-zone ${effectiveIsNight ? 'stage-zone--night' : ''} ${hemorrhoidFlash ? 'stage-zone--pain' : ''}`}
+          className={`stage-zone ${effectiveIsNight ? 'stage-zone--night' : ''} ${
+            hemorrhoidFlash ? 'stage-zone--pain' : ''
+          }`}
           aria-label="PooTheBest 3D stage"
         >
           <StageCanvas
@@ -511,12 +517,23 @@ export default function App() {
 
           {hemorrhoidFlash && <div className="stage-pain-vignette" aria-hidden="true" />}
 
+          {/* Minimal frosted EN | 中文 pill on Auth stage — leaves MAMAK signboard clear */}
           {phase === 'auth' && (
-            <div className="auth-brand">
-              <div className="auth-title-badge">
-                <h1>💩 {t.appTitle}</h1>
-                <p>{t.appTagline}</p>
-              </div>
+            <div className="auth-lang-float" role="group" aria-label="Language">
+              <button
+                type="button"
+                className={`auth-lang-float__btn ${lang === 'en' ? 'auth-lang-float__btn--active' : ''}`}
+                onClick={() => setLang('en')}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={`auth-lang-float__btn ${lang === 'zh' ? 'auth-lang-float__btn--active' : ''}`}
+                onClick={() => setLang('zh')}
+              >
+                中文
+              </button>
             </div>
           )}
 
@@ -539,92 +556,113 @@ export default function App() {
           )}
         </section>
 
-        {/* Tactile Cream Panel Zone */}
+        {/* Overlapping Porcelain Cloud Bottom Sheet */}
         <section className="panel-zone">
-          {booting ? (
-            <div
-              className="toy-card row-center"
-              style={{ justifyContent: 'center', padding: 28, marginTop: 12 }}
-            >
-              <span className="spinner" />
-              <strong>{t.loading}</strong>
-            </div>
-          ) : phase === 'auth' ? (
-            <AuthScreen
-              mode="full"
-              lang={lang}
-              gender={authGender}
-              avatarConfig={avatarConfig}
-              onLangChange={setLang}
-              onGenderChange={setAuthGender}
-              onAuthenticated={handleAuthenticated}
-            />
-          ) : phase === 'day' && profile ? (
-            <ShopStreetPanel
-              lang={lang}
-              currentDay={profile.currentDay}
-              money={profile.money}
-              fullness={fullness}
-              maxFullness={maxFullness}
-              mealSlot={mealSlot}
-              activeShopId={activeShopId}
-              consumedFoods={consumedFoods}
-              buying={buyingFood}
-              onMealSlotChange={setMealSlot}
-              onSelectShop={setActiveShopId}
-              onBuyFood={handleBuyFood}
-              onGoToilet={handleGoToilet}
-            />
-          ) : phase === 'toilet' && profile ? (
-            <ToiletMinigame
-              lang={lang}
-              hasAf2Debuff={profile.debuffAf2Constipation}
-              activeEffect={activeEffect}
-              onTelemetry={handleTelemetry}
-              onComplete={handleToiletComplete}
-            />
-          ) : phase === 'reveal' && profile && evaluation && minigameResult ? (
-            <StoolRevealPanel
-              lang={lang}
-              evaluation={evaluation}
-              minigameResult={minigameResult}
-              money={profile.money}
-              isGuest={profile.isGuest}
-              rankBonusPct={rankBonusPct}
-              activeEffect={activeEffect}
-              currentRanked={activeRankedStool}
-              decision={revealDecision}
-              savedRecord={savedRecord}
-              busy={revealBusy}
-              error={revealError}
-              onFlush={handleFlush}
-              onAppraise={handleAppraise}
-              onEquipRanked={handleEquipRanked}
-              onNextDay={handleNextDay}
-              onOpenUpgrade={handleOpenUpgrade}
-            />
-          ) : null}
+          <div className="sheet-grab-bar" aria-hidden="true">
+            <span className="sheet-grab-pill" />
+          </div>
+
+          <div className="panel-scroll">
+            {booting ? (
+              <div
+                className="bento-card row-center"
+                style={{ justifyContent: 'center', padding: 28, marginTop: 12 }}
+              >
+                <span className="spinner" />
+                <strong className="font-display">{t.loading}</strong>
+              </div>
+            ) : phase === 'auth' ? (
+              <AuthScreen
+                mode="full"
+                lang={lang}
+                gender={authGender}
+                avatarConfig={avatarConfig}
+                onLangChange={setLang}
+                onGenderChange={setAuthGender}
+                onAuthenticated={handleAuthenticated}
+              />
+            ) : phase === 'day' && profile ? (
+              <ShopStreetPanel
+                lang={lang}
+                currentDay={profile.currentDay}
+                money={profile.money}
+                fullness={fullness}
+                maxFullness={maxFullness}
+                mealSlot={mealSlot}
+                activeShopId={activeShopId}
+                consumedFoods={consumedFoods}
+                buying={buyingFood}
+                onMealSlotChange={setMealSlot}
+                onSelectShop={setActiveShopId}
+                onBuyFood={handleBuyFood}
+                onGoToilet={handleGoToilet}
+              />
+            ) : phase === 'toilet' && profile ? (
+              <ToiletMinigame
+                lang={lang}
+                hasAf2Debuff={profile.debuffAf2Constipation}
+                activeEffect={activeEffect}
+                onTelemetry={handleTelemetry}
+                onComplete={handleToiletComplete}
+              />
+            ) : phase === 'reveal' && profile && evaluation && minigameResult ? (
+              <StoolRevealPanel
+                lang={lang}
+                evaluation={evaluation}
+                minigameResult={minigameResult}
+                money={profile.money}
+                isGuest={profile.isGuest}
+                rankBonusPct={rankBonusPct}
+                activeEffect={activeEffect}
+                currentRanked={activeRankedStool}
+                decision={revealDecision}
+                savedRecord={savedRecord}
+                busy={revealBusy}
+                error={revealError}
+                onFlush={handleFlush}
+                onAppraise={handleAppraise}
+                onEquipRanked={handleEquipRanked}
+                onNextDay={handleNextDay}
+                onOpenUpgrade={handleOpenUpgrade}
+              />
+            ) : null}
+          </div>
         </section>
 
         {/* AF1 Emergency Alert Modal */}
         {phase === 'af1_alert' && (
           <div className="modal-backdrop" role="alertdialog" aria-modal="true">
-            <div className="modal-card stack-md" style={{ textAlign: 'center', borderColor: 'var(--danger)' }}>
-              <div style={{ fontSize: '3.2rem', lineHeight: 1 }} aria-hidden="true">
+            <div className="modal-card modal-card--danger stack-md" style={{ textAlign: 'center' }}>
+              <div
+                style={{
+                  width: 66,
+                  height: 66,
+                  margin: '0 auto',
+                  borderRadius: 20,
+                  background: 'var(--cili-soft)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '2.1rem',
+                }}
+                aria-hidden="true"
+              >
                 🚨💩
               </div>
-              <div>
-                <span className="pill pill--danger" style={{ marginBottom: 6 }}>
-                  <AlertTriangle size={13} /> AF1 EMERGENCY
+              <div className="stack-xs" style={{ alignItems: 'center' }}>
+                <span className="pill pill--cili-solid">
+                  <AlertTriangle size={12} /> AF1 EMERGENCY
                 </span>
-                <h2 style={{ margin: '4px 0 0', color: 'var(--danger)' }}>{t.alerts.af1Title}</h2>
-                <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--espresso-soft)' }}>
+                <h2 style={{ margin: '2px 0 0', color: 'var(--cili-dark)', fontSize: '1.28rem' }}>
+                  {t.alerts.af1Title}
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--ink-soft)', lineHeight: 1.45 }}>
                   {t.alerts.af1Body}
                 </p>
               </div>
               <button
                 type="button"
-                className="toy-btn toy-btn--danger toy-btn--block"
+                className="pop-btn pop-btn--cili pop-btn--block"
                 onClick={handleGoToilet}
               >
                 {lang === 'zh' ? '冲去厕所！' : 'Rush to Toilet!'}

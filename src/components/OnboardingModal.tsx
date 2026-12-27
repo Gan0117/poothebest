@@ -18,34 +18,58 @@ export function OnboardingModal({ lang, onComplete }: OnboardingModalProps) {
   const isLast = step === steps.length - 1;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t.onboarding.title}>
-      <div className="modal-card stack-md" style={{ textAlign: 'center' }}>
+    <div
+      className="modal-backdrop modal-backdrop--sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.onboarding.title}
+    >
+      <div className="modal-card modal-card--sheet stack-md" style={{ textAlign: 'center' }}>
+        <div className="modal-sheet-handle" aria-hidden="true">
+          <span className="sheet-grab-pill" />
+        </div>
+
         <div className="row-between">
-          <span className="pill pill--amber">{t.onboarding.title}</span>
+          <span className="pill pill--keladi">{t.onboarding.title}</span>
           <button
             type="button"
-            className="toy-btn toy-btn--ghost toy-btn--sm"
+            className="pop-btn pop-btn--ghost pop-btn--sm"
             onClick={onComplete}
-            style={{ minHeight: 32, padding: '2px 8px' }}
+            style={{ minHeight: 30, padding: '2px 8px' }}
           >
             {t.onboarding.skip}
           </button>
         </div>
 
         <div
-          className="toy-card toy-card--amber"
-          style={{ padding: '18px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}
+          className="bento-card bento-card--soft"
+          style={{ padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}
         >
-          <div style={{ fontSize: '2.9rem', lineHeight: 1 }} aria-hidden="true">
+          <div
+            style={{
+              width: 68,
+              height: 68,
+              margin: '0 auto',
+              borderRadius: 22,
+              background: 'var(--card-bg)',
+              border: '1.5px solid var(--hairline)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '2.2rem',
+              boxShadow: 'var(--shadow-bento)',
+            }}
+            aria-hidden="true"
+          >
             {STEP_EMOJIS[step]}
           </div>
-          <h3 style={{ margin: 0, fontSize: '1.15rem' }}>{current.title}</h3>
-          <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.45, color: 'var(--espresso-soft)' }}>
+          <h3 style={{ margin: 0, fontSize: '1.16rem', color: 'var(--ink)' }}>{current.title}</h3>
+          <p style={{ margin: 0, fontSize: '0.86rem', lineHeight: 1.48, color: 'var(--ink-soft)' }}>
             {current.body}
           </p>
         </div>
 
-        <div className="row-center" style={{ justifyContent: 'center', gap: 7 }} role="tablist">
+        <div className="row-center" style={{ justifyContent: 'center', gap: 6 }} role="tablist">
           {steps.map((s, idx) => (
             <button
               key={s.title}
@@ -55,14 +79,14 @@ export function OnboardingModal({ lang, onComplete }: OnboardingModalProps) {
               aria-label={`Step ${idx + 1}`}
               onClick={() => setStep(idx)}
               style={{
-                width: idx === step ? 24 : 10,
-                height: 10,
+                width: idx === step ? 24 : 8,
+                height: 8,
                 padding: 0,
                 borderRadius: 99,
-                border: '2px solid var(--espresso)',
-                background: idx === step ? 'var(--amber)' : 'var(--cream-dark)',
+                border: 'none',
+                background: idx === step ? 'var(--coral)' : 'var(--hairline-strong)',
                 cursor: 'pointer',
-                transition: 'width 0.18s ease',
+                transition: 'width 0.18s ease, background 0.18s ease',
               }}
             />
           ))}
@@ -70,14 +94,14 @@ export function OnboardingModal({ lang, onComplete }: OnboardingModalProps) {
 
         <button
           type="button"
-          className="toy-btn toy-btn--primary toy-btn--block"
+          className="pop-btn pop-btn--coral pop-btn--block"
           onClick={() => {
             if (isLast) onComplete();
             else setStep((prev) => prev + 1);
           }}
         >
           <span>{isLast ? t.onboarding.start : t.onboarding.next}</span>
-          {!isLast && <ChevronRight size={18} />}
+          {!isLast && <ChevronRight size={17} />}
         </button>
       </div>
     </div>

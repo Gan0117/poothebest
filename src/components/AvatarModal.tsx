@@ -7,8 +7,8 @@ const HAIR_STYLES: AvatarConfig['hairStyle'][] = ['short', 'bob', 'curly', 'bun'
 const ACCESSORIES: AvatarConfig['accessory'][] = ['none', 'cap', 'glasses', 'tudung'];
 
 const HAIR_COLORS = ['#2B1B12', '#5B3A29', '#8D5524', '#C68B59', '#1E1E24', '#A83232'];
-const TOP_COLORS = ['#38B75D', '#E68A2E', '#2B72C9', '#D93B2B', '#7B3F9E', '#FDF8EC'];
-const BOTTOM_COLORS = ['#3A4F7A', '#3A2416', '#4E6B50', '#6E5A4F', '#2C2C34', '#B56B45'];
+const TOP_COLORS = ['#00B894', '#FF5A36', '#6C5CE7', '#FFB800', '#3B82F6', '#F7F9FC'];
+const BOTTOM_COLORS = ['#181C2E', '#3A4F7A', '#4E6B50', '#6E5A4F', '#4A4E69', '#B56B45'];
 
 const HAIR_LABELS: Record<AvatarConfig['hairStyle'], { en: string; zh: string }> = {
   short: { en: 'Short', zh: '清爽短发' },
@@ -55,7 +55,7 @@ export function AvatarModal({
 
   return (
     <div
-      className="modal-backdrop"
+      className="modal-backdrop modal-backdrop--sheet"
       role="dialog"
       aria-modal="true"
       aria-label={t.avatar.title}
@@ -64,8 +64,12 @@ export function AvatarModal({
       }}
     >
       <div className="modal-card modal-card--sheet stack-sm">
+        <div className="modal-sheet-handle" aria-hidden="true">
+          <span className="sheet-grab-pill" />
+        </div>
+
         <div className="row-between">
-          <h2 style={{ margin: 0, fontSize: '1.15rem' }}>✨ {t.avatar.title}</h2>
+          <h2 style={{ margin: 0, fontSize: '1.12rem' }}>✨ {t.avatar.title}</h2>
           <button
             type="button"
             className="icon-btn"
@@ -77,8 +81,10 @@ export function AvatarModal({
           </button>
         </div>
 
-        <p className="muted" style={{ margin: 0, fontSize: '0.78rem' }}>
-          {lang === 'zh' ? '上方 3D 小人会实时预览你的穿搭！' : 'Live preview updates the 3D chibi avatar above!'}
+        <p className="muted" style={{ margin: 0, fontSize: '0.76rem' }}>
+          {lang === 'zh'
+            ? '上方 3D 小人会实时预览你的穿搭！'
+            : 'Live preview updates the 3D chibi avatar above!'}
         </p>
 
         <div>
@@ -108,8 +114,10 @@ export function AvatarModal({
               <button
                 key={style}
                 type="button"
-                className={`toy-btn toy-btn--sm ${avatarConfig.hairStyle === style ? 'toy-btn--amber' : 'toy-btn--cream'}`}
-                style={{ padding: '4px 6px', fontSize: '0.74rem' }}
+                className={`pop-btn pop-btn--sm ${
+                  avatarConfig.hairStyle === style ? 'pop-btn--keladi' : 'pop-btn--surface'
+                }`}
+                style={{ padding: '4px 6px', fontSize: '0.72rem' }}
                 onClick={() => updateConfig({ hairStyle: style })}
               >
                 {HAIR_LABELS[style][lang]}
@@ -125,8 +133,10 @@ export function AvatarModal({
               <button
                 key={acc}
                 type="button"
-                className={`toy-btn toy-btn--sm ${avatarConfig.accessory === acc ? 'toy-btn--amber' : 'toy-btn--cream'}`}
-                style={{ padding: '4px 6px', fontSize: '0.74rem' }}
+                className={`pop-btn pop-btn--sm ${
+                  avatarConfig.accessory === acc ? 'pop-btn--keladi' : 'pop-btn--surface'
+                }`}
+                style={{ padding: '4px 6px', fontSize: '0.72rem' }}
                 onClick={() => updateConfig({ accessory: acc })}
               >
                 {t.avatar.accessories[acc]}
@@ -142,7 +152,9 @@ export function AvatarModal({
               <button
                 key={hex}
                 type="button"
-                className={`swatch ${avatarConfig.hairColor.toLowerCase() === hex.toLowerCase() ? 'swatch--active' : ''}`}
+                className={`swatch ${
+                  avatarConfig.hairColor.toLowerCase() === hex.toLowerCase() ? 'swatch--active' : ''
+                }`}
                 style={{ backgroundColor: hex }}
                 aria-label={hex}
                 onClick={() => updateConfig({ hairColor: hex })}
@@ -158,7 +170,9 @@ export function AvatarModal({
               <button
                 key={hex}
                 type="button"
-                className={`swatch ${avatarConfig.topColor.toLowerCase() === hex.toLowerCase() ? 'swatch--active' : ''}`}
+                className={`swatch ${
+                  avatarConfig.topColor.toLowerCase() === hex.toLowerCase() ? 'swatch--active' : ''
+                }`}
                 style={{ backgroundColor: hex }}
                 aria-label={hex}
                 onClick={() => updateConfig({ topColor: hex })}
@@ -174,7 +188,11 @@ export function AvatarModal({
               <button
                 key={hex}
                 type="button"
-                className={`swatch ${avatarConfig.bottomColor.toLowerCase() === hex.toLowerCase() ? 'swatch--active' : ''}`}
+                className={`swatch ${
+                  avatarConfig.bottomColor.toLowerCase() === hex.toLowerCase()
+                    ? 'swatch--active'
+                    : ''
+                }`}
                 style={{ backgroundColor: hex }}
                 aria-label={hex}
                 onClick={() => updateConfig({ bottomColor: hex })}
@@ -188,7 +206,7 @@ export function AvatarModal({
         <div className="row-between" style={{ gap: 8, marginTop: 4 }}>
           <button
             type="button"
-            className="toy-btn toy-btn--cream"
+            className="pop-btn pop-btn--surface"
             style={{ flex: 1 }}
             disabled={saving}
             onClick={onCancel}
@@ -197,7 +215,7 @@ export function AvatarModal({
           </button>
           <button
             type="button"
-            className="toy-btn toy-btn--primary"
+            className="pop-btn pop-btn--coral"
             style={{ flex: 1.4 }}
             disabled={saving}
             onClick={handleSave}

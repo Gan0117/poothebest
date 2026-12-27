@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Check, Coins, Flame, Soup, Utensils } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Coins, Flame, Soup } from 'lucide-react';
 import {
   FOOD_STATUSES,
   getEffectiveFoodPrice,
@@ -83,6 +83,17 @@ export function ShopStreetPanel({
     onSelectShop(null);
   };
 
+  const renderFullnessDots = (gain: number) => {
+    const lit = Math.max(1, Math.min(5, Math.round(gain / 12)));
+    return (
+      <span className="fullness-dots" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <span key={n} className={`fullness-dot ${n <= lit ? 'fullness-dot--on' : ''}`} />
+        ))}
+      </span>
+    );
+  };
+
   const renderFoodDetail = (food: FoodItem, statusId: FoodStatusId | null) => {
     const status = statusId ? FOOD_STATUSES[statusId] : null;
     const price = getEffectiveFoodPrice(food, statusId);
@@ -92,151 +103,198 @@ export function ShopStreetPanel({
 
     return (
       <div
-        className="toy-card toy-card--amber stack-xs"
+        className="order-ticket"
         role="region"
         aria-label={lang === 'zh' ? food.nameZh : food.nameEn}
         style={{ marginTop: 4 }}
       >
-        <div className="row-between" style={{ alignItems: 'flex-start' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
-              {lang === 'zh' ? food.nameZh : food.nameEn}
-            </h3>
-            <div className="row-center" style={{ flexWrap: 'wrap', marginTop: 4 }}>
-              <span className="pill pill--emerald">
-                <Coins size={12} /> RM {price.toFixed(2)}
-              </span>
-              <span className="pill">
-                <Utensils size={11} /> {t.shops.fullnessHint} +{fullnessGain}
-              </span>
-              {status && (
-                <span
-                  className="pill"
-                  style={{
-                    background: status.badgeColor,
-                    color: '#fff',
-                    borderColor: 'var(--espresso)',
-                  }}
-                >
-                  {lang === 'zh' ? status.labelZh : status.labelEn}
-                </span>
-              )}
+        <div className="order-ticket__stripe" aria-hidden="true" />
+        <div className="order-ticket__body">
+          <div className="row-between" style={{ alignItems: 'flex-start' }}>
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontSize: '0.64rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.07em',
+                  textTransform: 'uppercase',
+                  color: 'var(--coral-dark)',
+                  marginBottom: 2,
+                }}
+              >
+                {lang === 'zh' ? '茶室点餐小票' : 'Kopitiam Order Ticket'}
+              </div>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', lineHeight: 1.2 }}>
+                {lang === 'zh' ? food.nameZh : food.nameEn}
+              </h3>
             </div>
+            <button
+              type="button"
+              className="pop-btn pop-btn--ghost pop-btn--sm"
+              style={{ minHeight: 28, padding: '2px 8px' }}
+              onClick={() => setSelectedFoodId(null)}
+            >
+              {t.close}
+            </button>
           </div>
+
+          <div className="row-center" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <span className="pill pill--durian tabular">
+              <Coins size={11} /> RM {price.toFixed(2)}
+            </span>
+            <span className="pill pill--pandan tabular">
+              {renderFullnessDots(fullnessGain)}
+              <span>
+                {t.shops.fullnessHint} +{fullnessGain}
+              </span>
+            </span>
+            {status && (
+              <span
+                className="pill"
+                style={{
+                  background: status.badgeColor,
+                  color: '#fff',
+                  borderColor: 'transparent',
+                }}
+              >
+                {lang === 'zh' ? status.labelZh : status.labelEn}
+              </span>
+            )}
+          </div>
+
+          <hr className="order-ticket__divider" />
+
+          <div style={{ fontSize: '0.82rem', lineHeight: 1.42, color: 'var(--ink)' }}>
+            <strong
+              style={{
+                color: 'var(--ink-muted)',
+                fontSize: '0.66rem',
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+                display: 'block',
+                marginBottom: 2,
+              }}
+            >
+              {t.shops.ingredientsLabel}
+            </strong>
+            {lang === 'zh' ? food.ingredientsZh : food.ingredientsEn}
+          </div>
+
+          {status && (
+            <div style={{ fontSize: '0.77rem', fontWeight: 600, color: 'var(--ink-soft)' }}>
+              💬 {lang === 'zh' ? status.flavorZh : status.flavorEn}
+            </div>
+          )}
+
+          {isFull ? (
+            <div className="inline-alert inline-alert--warn">{t.shops.fullHint}</div>
+          ) : !canAfford ? (
+            <div className="inline-alert inline-alert--error">{t.shops.brokeHint}</div>
+          ) : null}
+
           <button
             type="button"
-            className="toy-btn toy-btn--ghost toy-btn--sm"
-            style={{ minHeight: 30, padding: '2px 8px' }}
-            onClick={() => setSelectedFoodId(null)}
+            className="pop-btn pop-btn--coral pop-btn--block"
+            disabled={disabled}
+            onClick={() => {
+              onBuyFood(food, statusId, price);
+              setSelectedFoodId(null);
+            }}
           >
-            {t.close}
+            {buying ? <span className="spinner" /> : <Check size={17} />}
+            <span className="tabular">
+              {t.shops.buyBtn} • RM {price.toFixed(2)}
+            </span>
           </button>
         </div>
-
-        <div style={{ fontSize: '0.84rem', lineHeight: 1.4, color: 'var(--espresso)' }}>
-          <strong style={{ color: 'var(--espresso-soft)', fontSize: '0.75rem', display: 'block' }}>
-            {t.shops.ingredientsLabel}
-          </strong>
-          {lang === 'zh' ? food.ingredientsZh : food.ingredientsEn}
-        </div>
-
-        {status && (
-          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--espresso-soft)' }}>
-            💬 {lang === 'zh' ? status.flavorZh : status.flavorEn}
-          </div>
-        )}
-
-        {isFull ? (
-          <div className="inline-alert inline-alert--warn">{t.shops.fullHint}</div>
-        ) : !canAfford ? (
-          <div className="inline-alert inline-alert--error">{t.shops.brokeHint}</div>
-        ) : null}
-
-        <button
-          type="button"
-          className="toy-btn toy-btn--primary toy-btn--block"
-          disabled={disabled}
-          onClick={() => {
-            onBuyFood(food, statusId, price);
-            setSelectedFoodId(null);
-          }}
-        >
-          {buying ? <span className="spinner" /> : <Check size={18} />}
-          <span>
-            {t.shops.buyBtn} • RM {price.toFixed(2)}
-          </span>
-        </button>
       </div>
     );
   };
 
   return (
     <div className="stack-sm">
-      {/* Meal Slot + Go Toilet Row */}
-      <div className="row-between" style={{ gap: 8 }}>
-        <div className="meal-slot-row" style={{ flex: 1 }}>
+      {/* Top Bar: Segmented 3-Meal Stepper + Midnight-Ink Toilet CTA */}
+      <div className="street-topbar">
+        <div className="meal-stepper" role="tablist" aria-label="Meal slot">
           {(['breakfast', 'lunch', 'dinner'] as MealSlot[]).map((slot) => (
             <button
               key={slot}
               type="button"
-              className={`meal-slot-btn ${mealSlot === slot ? 'meal-slot-btn--active' : ''}`}
+              role="tab"
+              aria-selected={mealSlot === slot}
+              className={`meal-stepper__btn ${mealSlot === slot ? 'meal-stepper__btn--active' : ''}`}
               onClick={() => onMealSlotChange(slot)}
             >
-              {slot === 'breakfast' ? '🌅' : slot === 'lunch' ? '☀️' : '🌇'}{' '}
+              <span aria-hidden="true">
+                {slot === 'breakfast' ? '🌅' : slot === 'lunch' ? '☀️' : '🌇'}
+              </span>
               <span>{t.hud[slot]}</span>
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          className={`toilet-cta-pill ${isFull ? 'toilet-cta-pill--urgent' : ''}`}
+          onClick={onGoToilet}
+        >
+          <span>{lang === 'zh' ? '去厕所' : 'Toilet'}</span>
+          <ArrowRight size={13} />
+        </button>
       </div>
 
-      {/* Eaten strip + Remaining fullness */}
-      <div className="toy-card toy-card--cream-dark stack-xs" style={{ padding: '8px 10px' }}>
-        <div className="row-between">
-          <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--espresso-soft)' }}>
-            {lang === 'zh'
-              ? `今日已吃 (${consumedFoods.length}) • 还能装 ${remainingFullness}`
-              : `Eaten today (${consumedFoods.length}) • Room left: ${remainingFullness}`}
-          </span>
-          <button
-            type="button"
-            className={`toy-btn toy-btn--sm ${isFull ? 'toy-btn--danger' : 'toy-btn--amber'}`}
-            onClick={onGoToilet}
-            style={{ minHeight: 32, padding: '3px 11px', fontSize: '0.76rem' }}
-          >
-            🚽 {t.hud.goToilet}
-          </button>
-        </div>
-
-        {consumedFoods.length > 0 && (
-          <div className="eaten-strip">
-            {consumedFoods.map((item, idx) => {
-              const food = getFoodById(item.foodId);
-              if (!food) return null;
-              const status = item.statusId ? FOOD_STATUSES[item.statusId] : null;
-              return (
-                <span key={`${item.foodId}-${idx}`} className="pill" style={{ fontSize: '0.7rem' }}>
-                  <span>{lang === 'zh' ? food.nameZh : food.nameEn}</span>
-                  {status && (
-                    <span
-                      className="color-dot"
-                      style={{ width: 8, height: 8, backgroundColor: status.badgeColor }}
-                    />
-                  )}
-                </span>
-              );
-            })}
+      {/* Compact Eaten Today Bar */}
+      {(consumedFoods.length > 0 || !isFull) && (
+        <div className="eaten-bar">
+          <div className="row-between">
+            <span
+              className="tabular"
+              style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--ink-soft)' }}
+            >
+              {lang === 'zh'
+                ? `今日已吃 ${consumedFoods.length} 份 • 还能装 ${remainingFullness}`
+                : `Eaten today: ${consumedFoods.length} • Room left: ${remainingFullness}`}
+            </span>
+            <span className="pill" style={{ fontSize: '0.64rem', padding: '1px 7px' }}>
+              {lang === 'zh' ? '看描述・不透题' : 'No spoilers'}
+            </span>
           </div>
-        )}
-      </div>
+
+          {consumedFoods.length > 0 && (
+            <div className="eaten-strip">
+              {consumedFoods.map((item, idx) => {
+                const food = getFoodById(item.foodId);
+                if (!food) return null;
+                const status = item.statusId ? FOOD_STATUSES[item.statusId] : null;
+                return (
+                  <span
+                    key={`${item.foodId}-${idx}`}
+                    className="pill"
+                    style={{ fontSize: '0.68rem', background: 'var(--card-bg)' }}
+                  >
+                    <span>{lang === 'zh' ? food.nameZh : food.nameEn}</span>
+                    {status && (
+                      <span
+                        className="color-dot"
+                        style={{ width: 7, height: 7, backgroundColor: status.badgeColor }}
+                      />
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {isFull && (
-        <div className="inline-alert inline-alert--warn">
-          <Flame size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+        <div className="inline-alert inline-alert--warn" style={{ alignItems: 'center' }}>
+          <Flame size={17} style={{ flexShrink: 0 }} />
           <div className="row-between" style={{ flex: 1 }}>
             <span>{t.shops.fullHint}</span>
             <button
               type="button"
-              className="toy-btn toy-btn--danger toy-btn--sm"
+              className="pop-btn pop-btn--cili pop-btn--sm pop-btn--pill"
               onClick={onGoToilet}
             >
               {t.hud.goToilet}
@@ -248,11 +306,8 @@ export function ShopStreetPanel({
       {/* Street View */}
       {!activeShop ? (
         <>
-          <div className="row-between">
+          <div className="row-between" style={{ paddingTop: 2 }}>
             <h2 style={{ margin: 0, fontSize: '1.02rem' }}>{t.shops.pickShop}</h2>
-            <span className="pill" style={{ fontSize: '0.7rem' }}>
-              {lang === 'zh' ? '看描述・不透题' : 'No score spoilers!'}
-            </span>
           </div>
 
           <div className="shop-grid">
@@ -260,43 +315,65 @@ export function ShopStreetPanel({
               <button
                 key={shop.id}
                 type="button"
-                className="shop-card"
-                style={{ borderBottomColor: shop.accentColor }}
+                className="shop-bento"
                 onClick={() => handleOpenShop(shop.id)}
               >
-                <span className="shop-card__emoji" aria-hidden="true">
+                <span
+                  className="shop-bento__bar"
+                  style={{ backgroundColor: shop.accentColor }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="shop-bento__icon"
+                  style={{ backgroundColor: `${shop.accentColor}1f` }}
+                  aria-hidden="true"
+                >
                   {shop.emoji}
                 </span>
-                <span className="shop-card__name">
+                <span className="shop-bento__name">
                   {lang === 'zh' ? shop.nameZh : shop.nameEn}
                 </span>
-                <span className="shop-card__tag">
+                <span className="shop-bento__tag">
                   {lang === 'zh' ? shop.taglineZh : shop.taglineEn}
                 </span>
               </button>
             ))}
           </div>
 
-          {/* Always-visible Free Plain Congee safety card */}
-          <div
-            className={`toy-card stack-xs ${lowMoney ? 'toy-card--amber' : 'toy-card--emerald'}`}
-            style={{ padding: '10px 12px' }}
-          >
+          {/* Warm Durian-Gold Dashed Emergency Coupon: Free Plain Congee */}
+          <div className={`congee-coupon stack-xs ${lowMoney ? 'congee-coupon--low' : ''}`}>
             <div className="row-between" style={{ alignItems: 'center' }}>
-              <div className="row-center" style={{ minWidth: 0 }}>
-                <Soup size={22} style={{ flexShrink: 0, color: 'var(--espresso)' }} />
+              <div className="row-center" style={{ minWidth: 0, gap: 9 }}>
+                <span
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 11,
+                    background: 'rgba(255, 184, 0, 0.25)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    color: 'var(--durian-ink)',
+                  }}
+                >
+                  <Soup size={19} />
+                </span>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                  <div
+                    className="font-display"
+                    style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--ink)' }}
+                  >
                     {lang === 'zh' ? FREE_PLAIN_CONGEE.nameZh : FREE_PLAIN_CONGEE.nameEn}
                   </div>
-                  <div style={{ fontSize: '0.74rem', color: 'var(--espresso-soft)' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--durian-ink)' }}>
                     {t.shops.congeeHint}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
-                className="toy-btn toy-btn--cream toy-btn--sm"
+                className="pop-btn pop-btn--durian pop-btn--sm pop-btn--pill tabular"
                 disabled={buying || isFull}
                 onClick={() =>
                   setSelectedFoodId((prev) =>
@@ -304,7 +381,7 @@ export function ShopStreetPanel({
                   )
                 }
               >
-                RM 0
+                RM 0.00
               </button>
             </div>
             {selectedEntry?.food.id === FREE_PLAIN_CONGEE.id &&
@@ -313,7 +390,7 @@ export function ShopStreetPanel({
 
           <button
             type="button"
-            className="toy-btn toy-btn--cream toy-btn--block"
+            className="pop-btn pop-btn--surface pop-btn--block"
             onClick={onGoToilet}
           >
             🌙 {t.shops.skipToNight}
@@ -325,15 +402,19 @@ export function ShopStreetPanel({
           <div className="row-between">
             <button
               type="button"
-              className="toy-btn toy-btn--cream toy-btn--sm"
+              className="pop-btn pop-btn--surface pop-btn--sm pop-btn--pill"
               onClick={handleBack}
             >
-              <ArrowLeft size={15} />
+              <ArrowLeft size={14} />
               <span>{t.shops.backToStreet}</span>
             </button>
             <span
               className="pill"
-              style={{ background: activeShop.accentColor, color: '#fff' }}
+              style={{
+                background: activeShop.accentColor,
+                color: '#fff',
+                borderColor: 'transparent',
+              }}
             >
               {activeShop.emoji} {lang === 'zh' ? activeShop.nameZh : activeShop.nameEn}
             </span>
@@ -356,12 +437,12 @@ export function ShopStreetPanel({
                   key={food.id}
                   type="button"
                   className={`food-row ${isSelected ? 'food-row--selected' : ''}`}
-                  style={{ opacity: unaffordable ? 0.68 : 1 }}
+                  style={{ opacity: unaffordable ? 0.62 : 1 }}
                   onClick={() => setSelectedFoodId(isSelected ? null : food.id)}
                 >
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>
-                      <strong style={{ fontSize: '0.92rem' }}>
+                      <strong className="font-display" style={{ fontSize: '0.9rem' }}>
                         {lang === 'zh' ? food.nameZh : food.nameEn}
                       </strong>
                       {status && (
@@ -370,9 +451,9 @@ export function ShopStreetPanel({
                           style={{
                             background: status.badgeColor,
                             color: '#fff',
-                            borderWidth: 1.5,
-                            fontSize: '0.66rem',
-                            padding: '2px 7px',
+                            borderColor: 'transparent',
+                            fontSize: '0.62rem',
+                            padding: '1.5px 7px',
                           }}
                         >
                           {lang === 'zh' ? status.labelZh : status.labelEn}
@@ -381,8 +462,8 @@ export function ShopStreetPanel({
                     </div>
                     <div
                       style={{
-                        fontSize: '0.74rem',
-                        color: 'var(--espresso-soft)',
+                        fontSize: '0.73rem',
+                        color: 'var(--ink-soft)',
                         marginTop: 2,
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
@@ -394,10 +475,16 @@ export function ShopStreetPanel({
                   </div>
 
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--emerald)' }}>
+                    <div
+                      className="font-display tabular"
+                      style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--pandan-dark)' }}
+                    >
                       RM {price.toFixed(2)}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--espresso-muted)' }}>
+                    <div
+                      className="tabular"
+                      style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--ink-muted)' }}
+                    >
                       +{fullnessGain} {lang === 'zh' ? '饱' : 'fill'}
                     </div>
                   </div>

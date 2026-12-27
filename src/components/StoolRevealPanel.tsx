@@ -66,21 +66,29 @@ export function StoolRevealPanel({
   const hasDiscountPassive = activeEffect?.code === 'appraisal_discount_15pct';
   const passive = evaluation.passiveEffect;
 
+  const totalSec = Math.max(
+    0.1,
+    minigameResult.underSec + minigameResult.perfectSec + minigameResult.overSec,
+  );
+  const underPct = (minigameResult.underSec / totalSec) * 100;
+  const perfectPct = (minigameResult.perfectSec / totalSec) * 100;
+  const overPct = (minigameResult.overSec / totalSec) * 100;
+
   const rarityClass =
     passive.rarity === 'legendary'
-      ? 'pill--amber'
+      ? 'pill--durian-solid'
       : passive.rarity === 'rare'
-        ? 'pill--purple'
-        : 'pill--emerald';
+        ? 'pill--keladi-solid'
+        : 'pill--pandan-solid';
 
   return (
     <div className="stack-sm">
-      {/* Specimen Header Card */}
-      <div className="toy-card stack-xs">
+      {/* Lab Inspection Passport Card */}
+      <div className="bento-card stack-xs">
         <div className="row-between" style={{ alignItems: 'flex-start' }}>
           <div style={{ minWidth: 0 }}>
             <div className="row-center" style={{ flexWrap: 'wrap', marginBottom: 4 }}>
-              <span className="pill pill--amber">
+              <span className="pill pill--ink tabular">
                 {t.reveal.bristolLabel} #{evaluation.bristolType}
               </span>
               <span className="pill">
@@ -91,63 +99,55 @@ export function StoolRevealPanel({
                 <span>{lang === 'zh' ? bristol.tierZh : bristol.tierEn}</span>
               </span>
             </div>
-            <h2 style={{ margin: 0, fontSize: '1.16rem', lineHeight: 1.2 }}>
+            <h2 style={{ margin: 0, fontSize: '1.15rem', lineHeight: 1.2 }}>
               {lang === 'zh' ? evaluation.stoolNameZh : evaluation.stoolNameEn}
             </h2>
-            <p className="muted" style={{ margin: '3px 0 0', fontSize: '0.79rem' }}>
+            <p className="muted" style={{ margin: '3px 0 0', fontSize: '0.78rem', lineHeight: 1.35 }}>
               {lang === 'zh' ? bristol.descZh : bristol.descEn}
             </p>
           </div>
+          <span
+            className="pill pill--cili tabular"
+            style={{ flexShrink: 0, fontSize: '0.68rem' }}
+            title={lang === 'zh' ? '痔疮痛次数' : 'Hemorrhoid spikes'}
+          >
+            💢 {minigameResult.hemorrhoidCount}×
+          </span>
         </div>
 
-        {/* Minigame breakdown */}
+        {/* 3-Segment Proportional Bar */}
+        <div className="passport-bar" aria-label="Push distribution">
+          {underPct > 0 && (
+            <div style={{ width: `${underPct}%`, background: '#64748b' }} />
+          )}
+          {perfectPct > 0 && (
+            <div style={{ width: `${perfectPct}%`, background: 'var(--pandan)' }} />
+          )}
+          {overPct > 0 && (
+            <div style={{ width: `${overPct}%`, background: 'var(--cili)' }} />
+          )}
+        </div>
+
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
-            gap: 5,
-            marginTop: 4,
-          }}
+          className="row-between tabular"
+          style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--ink-soft)' }}
         >
-          <div className="toy-card toy-card--cream-dark" style={{ padding: '5px 4px', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--espresso-muted)' }}>
-              {lang === 'zh' ? '偏轻' : 'Under'}
-            </div>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-              {minigameResult.underSec.toFixed(1)}s
-            </div>
-          </div>
-          <div className="toy-card toy-card--emerald" style={{ padding: '5px 4px', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--emerald)' }}>
-              {lang === 'zh' ? '最佳' : 'Perfect'}
-            </div>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--emerald)' }}>
-              {minigameResult.perfectSec.toFixed(1)}s
-            </div>
-          </div>
-          <div className="toy-card toy-card--danger" style={{ padding: '5px 4px', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--danger)' }}>
-              {lang === 'zh' ? '过猛' : 'Over'}
-            </div>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--danger)' }}>
-              {minigameResult.overSec.toFixed(1)}s
-            </div>
-          </div>
-          <div className="toy-card toy-card--amber" style={{ padding: '5px 4px', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--espresso-soft)' }}>
-              {lang === 'zh' ? '痔疮痛' : 'Pain'}
-            </div>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-              {minigameResult.hemorrhoidCount}×
-            </div>
-          </div>
+          <span>
+            {lang === 'zh' ? '偏轻' : 'Under'} {minigameResult.underSec.toFixed(1)}s
+          </span>
+          <span style={{ color: 'var(--pandan-dark)' }}>
+            {lang === 'zh' ? '最佳' : 'Perfect'} {minigameResult.perfectSec.toFixed(1)}s
+          </span>
+          <span style={{ color: 'var(--cili-dark)' }}>
+            {lang === 'zh' ? '过猛' : 'Over'} {minigameResult.overSec.toFixed(1)}s
+          </span>
         </div>
       </div>
 
       {/* Next-day AF1 / AF2 debuff notices */}
       {evaluation.af1Triggered && (
         <div className="inline-alert inline-alert--error">
-          <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+          <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           <div>
             <strong>{t.alerts.af1Title}</strong>
             <div>{t.alerts.af1Body}</div>
@@ -156,7 +156,7 @@ export function StoolRevealPanel({
       )}
       {evaluation.af2Triggered && (
         <div className="inline-alert inline-alert--warn">
-          <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+          <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           <div>
             <strong>{t.alerts.af2Title}</strong>
             <div>{t.alerts.af2Body}</div>
@@ -166,65 +166,82 @@ export function StoolRevealPanel({
 
       {error && <div className="inline-alert inline-alert--error">{error}</div>}
 
-      {/* Strictly Exclusive Action Phase */}
+      {/* Strictly Exclusive Action Phase: Side-by-Side Decision Deck */}
       {decision === 'pending' && (
         <div className="stack-xs">
           <div
             style={{
               textAlign: 'center',
-              fontSize: '0.78rem',
+              fontSize: '0.72rem',
               fontWeight: 700,
-              color: 'var(--espresso-soft)',
+              color: 'var(--ink-muted)',
+              letterSpacing: '0.02em',
             }}
           >
             {lang === 'zh' ? '⚠️ 二选一：冲掉 或 鉴定（不可兼得）' : '⚠️ Choose ONE: Flush OR Appraise'}
           </div>
 
-          <button
-            type="button"
-            className="toy-btn toy-btn--primary toy-btn--block"
-            disabled={busy}
-            onClick={onFlush}
-            style={{ minHeight: 54, flexDirection: 'column', gap: 2 }}
-          >
-            <span className="row-center">
-              {busy ? <span className="spinner" /> : <Droplets size={18} />}
-              <span>
-                {t.reveal.flushBtn} (+RM {evaluation.flushBaseEarnings.toFixed(2)})
-              </span>
-            </span>
-            <span style={{ fontSize: '0.7rem', opacity: 0.92, fontWeight: 600 }}>
-              {t.reveal.flushHint}
-              {rankBonusPct > 0 ? ` • Rank +${rankBonusPct}%` : ''}
-              {hasFlushPassive && activeEffect ? ` • Buff +${activeEffect.value}%` : ''}
-            </span>
-          </button>
+          <div className="decision-deck">
+            <button
+              type="button"
+              className="decision-tile decision-tile--flush"
+              disabled={busy}
+              onClick={onFlush}
+            >
+              <div className="row-between" style={{ width: '100%' }}>
+                {busy ? <span className="spinner" /> : <Droplets size={20} />}
+                <span className="pill" style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', fontSize: '0.62rem' }}>
+                  CASH
+                </span>
+              </div>
+              <div>
+                <div className="font-display" style={{ fontSize: '0.92rem', fontWeight: 800 }}>
+                  {t.reveal.flushBtn}
+                </div>
+                <div className="font-display tabular" style={{ fontSize: '1.15rem', fontWeight: 800 }}>
+                  +RM {evaluation.flushBaseEarnings.toFixed(2)}
+                </div>
+                <div style={{ fontSize: '0.66rem', opacity: 0.9, marginTop: 2, lineHeight: 1.25 }}>
+                  {t.reveal.flushHint}
+                  {rankBonusPct > 0 ? ` • Rank +${rankBonusPct}%` : ''}
+                  {hasFlushPassive && activeEffect ? ` • Buff +${activeEffect.value}%` : ''}
+                </div>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            className="toy-btn toy-btn--amber toy-btn--block"
-            disabled={busy || !canAffordAppraise}
-            onClick={onAppraise}
-            style={{ minHeight: 54, flexDirection: 'column', gap: 2 }}
-          >
-            <span className="row-center">
-              {busy ? <span className="spinner" /> : <Sparkles size={18} />}
-              <span>
-                {t.reveal.appraiseBtn} (-RM {evaluation.appraisalFee.toFixed(2)})
-              </span>
-            </span>
-            <span style={{ fontSize: '0.7rem', opacity: 0.9, fontWeight: 600 }}>
-              {hasDiscountPassive
-                ? lang === 'zh'
-                  ? 'VIP 鉴定师 -15% 已生效！'
-                  : 'VIP Appraiser -15% discount applied!'
-                : t.reveal.appraiserName}
-            </span>
-          </button>
+            <button
+              type="button"
+              className="decision-tile decision-tile--appraise"
+              disabled={busy || !canAffordAppraise}
+              onClick={onAppraise}
+            >
+              <div className="row-between" style={{ width: '100%' }}>
+                {busy ? <span className="spinner" /> : <Sparkles size={20} />}
+                <span className="pill pill--durian-solid" style={{ fontSize: '0.6rem', padding: '1px 6px' }}>
+                  MYSTERY
+                </span>
+              </div>
+              <div>
+                <div className="font-display" style={{ fontSize: '0.92rem', fontWeight: 800 }}>
+                  {t.reveal.appraiseBtn}
+                </div>
+                <div className="font-display tabular" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--durian)' }}>
+                  -RM {evaluation.appraisalFee.toFixed(2)}
+                </div>
+                <div style={{ fontSize: '0.66rem', opacity: 0.9, marginTop: 2, lineHeight: 1.25 }}>
+                  {hasDiscountPassive
+                    ? lang === 'zh'
+                      ? 'VIP -15% 已生效'
+                      : 'VIP -15% applied'
+                    : t.reveal.appraiserName}
+                </div>
+              </div>
+            </button>
+          </div>
 
           {!canAffordAppraise && (
             <div className="inline-alert inline-alert--warn" style={{ justifyContent: 'center' }}>
-              <Coins size={16} />
+              <Coins size={15} />
               <span>{t.reveal.cannotAffordAppraise}</span>
             </div>
           )}
@@ -233,19 +250,26 @@ export function StoolRevealPanel({
 
       {/* Flushed Result Phase */}
       {decision === 'flushed' && (
-        <div className="toy-card toy-card--emerald stack-sm" style={{ textAlign: 'center' }}>
+        <div className="bento-card bento-card--pandan stack-sm" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '2.2rem', lineHeight: 1 }}>💰🚿</div>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--emerald)' }}>
+            <h3
+              className="tabular"
+              style={{ margin: 0, fontSize: '1.45rem', color: 'var(--pandan-dark)' }}
+            >
               +RM {(savedRecord?.flushEarnings ?? evaluation.flushBaseEarnings).toFixed(2)}
             </h3>
-            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--espresso-soft)' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
               {lang === 'zh'
                 ? '哗啦啦冲干净啦，零用钱稳稳入袋！'
                 : 'Swirl & sparkle! Cash safely in your kopi wallet.'}
             </p>
           </div>
-          <button type="button" className="toy-btn toy-btn--primary toy-btn--block" onClick={onNextDay}>
+          <button
+            type="button"
+            className="pop-btn pop-btn--pandan pop-btn--block"
+            onClick={onNextDay}
+          >
             {t.reveal.nextDayBtn}
           </button>
         </div>
@@ -254,77 +278,104 @@ export function StoolRevealPanel({
       {/* Appraised Result Phase */}
       {decision === 'appraised' && (
         <div className="stack-sm">
-          {/* Appraiser Score & Critique */}
-          <div className="toy-card toy-card--amber stack-xs">
+          {/* Keladi-Violet Verdict Card + Durian-Gold Score */}
+          <div className="verdict-card">
             <div className="row-between">
-              <span className="pill pill--amber">🧐 {t.reveal.appraiserName}</span>
-              <span style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--espresso)' }}>
+              <span
+                className="pill"
+                style={{
+                  background: 'rgba(255,255,255,0.14)',
+                  color: '#fff',
+                  borderColor: 'rgba(255,255,255,0.2)',
+                }}
+              >
+                🧐 {t.reveal.appraiserName}
+              </span>
+              <span className="score-badge">
                 {evaluation.healthScore}
-                <span style={{ fontSize: '0.8rem', color: 'var(--espresso-soft)' }}>/100</span>
+                <span style={{ fontSize: '0.7rem', opacity: 0.72 }}>/100</span>
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.45 }}>
+            <p
+              style={{
+                margin: 0,
+                fontSize: '0.82rem',
+                lineHeight: 1.45,
+                fontStyle: 'italic',
+                color: 'rgba(247,249,252,0.92)',
+              }}
+            >
               “{lang === 'zh' ? evaluation.critiqueZh : evaluation.critiqueEn}”
             </p>
           </div>
 
-          {/* Rolled Passive Effect */}
-          <div className="toy-card toy-card--purple stack-xs">
+          {/* Shimmering Collector Foil Buff Card */}
+          <div
+            className={`foil-card stack-xs ${
+              passive.rarity === 'legendary' ? 'foil-card--legendary' : ''
+            }`}
+          >
             <div className="row-between">
-              <strong style={{ fontSize: '0.82rem', color: 'var(--purple)' }}>
+              <strong
+                className="font-display"
+                style={{ fontSize: '0.78rem', color: 'var(--keladi-dark)' }}
+              >
                 {t.reveal.passiveLabel}
               </strong>
               <span className={`pill ${rarityClass}`}>{passive.rarity.toUpperCase()}</span>
             </div>
-            <div style={{ fontWeight: 700, fontSize: '1rem' }}>
+            <div className="font-display" style={{ fontWeight: 800, fontSize: '1.02rem' }}>
               ✨ {lang === 'zh' ? passive.labelZh : passive.labelEn}
             </div>
-            <div className="muted" style={{ fontSize: '0.79rem' }}>
+            <div className="muted" style={{ fontSize: '0.78rem', lineHeight: 1.35 }}>
               {lang === 'zh' ? passive.descZh : passive.descEn}
             </div>
           </div>
 
-          {/* Place / Replace on Ranking Comparison */}
-          <div className="toy-card stack-xs">
-            <strong style={{ fontSize: '0.86rem' }}>
-              <Award size={15} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+          {/* Side-by-Side Throne Slot Comparison */}
+          <div className="bento-card stack-xs">
+            <strong className="font-display" style={{ fontSize: '0.86rem' }}>
+              <Award size={15} style={{ verticalAlign: 'middle', marginRight: 4, color: 'var(--durian-dark)' }} />
               {t.reveal.replaceModalTitle}
             </strong>
-            <span className="muted" style={{ fontSize: '0.75rem' }}>
+            <span className="muted" style={{ fontSize: '0.74rem' }}>
               {t.reveal.replaceModalBody}
             </span>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 4 }}>
-              <div className="toy-card toy-card--cream-dark" style={{ padding: 8 }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--espresso-muted)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 3 }}>
+              <div className="bento-card bento-card--soft" style={{ padding: 9 }}>
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--ink-muted)' }}>
                   {t.reveal.currentRankedLabel}
                 </div>
                 {currentRanked ? (
                   <>
-                    <div style={{ fontWeight: 700, fontSize: '1.05rem', marginTop: 2 }}>
+                    <div className="font-display tabular" style={{ fontWeight: 800, fontSize: '1.05rem', marginTop: 2 }}>
                       {currentRanked.healthScore} pts
                     </div>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 600 }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--ink-soft)' }}>
                       {lang === 'zh'
                         ? currentRanked.passiveEffectLabelZh
                         : currentRanked.passiveEffectLabelEn}
                     </div>
                   </>
                 ) : (
-                  <div className="muted" style={{ fontSize: '0.76rem', marginTop: 4 }}>
+                  <div className="muted" style={{ fontSize: '0.74rem', marginTop: 4 }}>
                     {t.hud.noBuff}
                   </div>
                 )}
               </div>
 
-              <div className="toy-card toy-card--emerald" style={{ padding: 8 }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--emerald)' }}>
+              <div className="bento-card bento-card--pandan" style={{ padding: 9 }}>
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--pandan-dark)' }}>
                   {t.reveal.newStoolLabel}
                 </div>
-                <div style={{ fontWeight: 700, fontSize: '1.05rem', marginTop: 2, color: 'var(--emerald)' }}>
+                <div
+                  className="font-display tabular"
+                  style={{ fontWeight: 800, fontSize: '1.05rem', marginTop: 2, color: 'var(--pandan-dark)' }}
+                >
                   {evaluation.healthScore} pts
                 </div>
-                <div style={{ fontSize: '0.72rem', fontWeight: 600 }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--ink)' }}>
                   {lang === 'zh' ? passive.labelZh : passive.labelEn}
                 </div>
               </div>
@@ -333,15 +384,15 @@ export function StoolRevealPanel({
             {isGuest && (
               <div className="inline-alert inline-alert--warn" style={{ alignItems: 'center' }}>
                 <UserCheck size={16} style={{ flexShrink: 0 }} />
-                <div style={{ flex: 1, fontSize: '0.74rem' }}>
+                <div style={{ flex: 1, fontSize: '0.72rem' }}>
                   {lang === 'zh'
                     ? '游客模式下被动效果仅本地生效，绑定账号才能登上全马实时榜！'
                     : 'In Guest mode this buff activates locally. Sign up to post on the global online leaderboard!'}
                 </div>
                 <button
                   type="button"
-                  className="toy-btn toy-btn--amber toy-btn--sm"
-                  style={{ minHeight: 28, fontSize: '0.7rem', padding: '2px 8px' }}
+                  className="pop-btn pop-btn--durian pop-btn--sm pop-btn--pill"
+                  style={{ minHeight: 28, fontSize: '0.68rem', padding: '2px 9px' }}
                   onClick={onOpenUpgrade}
                 >
                   {t.auth.upgradeBtn}
@@ -351,11 +402,11 @@ export function StoolRevealPanel({
 
             <button
               type="button"
-              className="toy-btn toy-btn--primary toy-btn--block"
+              className="pop-btn pop-btn--keladi pop-btn--block"
               disabled={busy}
               onClick={onEquipRanked}
             >
-              {busy ? <span className="spinner" /> : <Award size={18} />}
+              {busy ? <span className="spinner" /> : <Award size={17} />}
               <span>
                 {lang === 'zh' ? '放上榜并激活被动' : 'Place on Ranking & Activate'}
               </span>
@@ -363,7 +414,7 @@ export function StoolRevealPanel({
 
             <button
               type="button"
-              className="toy-btn toy-btn--cream toy-btn--block"
+              className="pop-btn pop-btn--surface pop-btn--block"
               disabled={busy}
               onClick={onNextDay}
             >

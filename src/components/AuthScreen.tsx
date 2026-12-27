@@ -37,6 +37,9 @@ export function AuthScreen({
   const [error, setError] = useState<string | null>(null);
   const [emailSent, setEmailSent] = useState(false);
 
+  // Keep prop active for potential callers in upgrade modal toggle
+  void onLangChange;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -86,14 +89,14 @@ export function AuthScreen({
   };
 
   const formContent = (
-    <div className="stack-sm">
+    <div className="stack-xs" style={{ gap: 8 }}>
       {isUpgrade ? (
-        <div className="row-between">
+        <div className="row-between" style={{ alignItems: 'flex-start' }}>
           <div>
             <h2 style={{ margin: 0, fontSize: '1.15rem' }}>
               {lang === 'zh' ? '绑定账号・冲上全马总榜' : 'Save Progress & Join Ranking'}
             </h2>
-            <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.78rem' }}>
+            <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.77rem' }}>
               {lang === 'zh'
                 ? '注册后就能把最满意的作品放上实时全球榜！'
                 : 'Sign up to post your prized log onto the live online leaderboard!'}
@@ -106,36 +109,14 @@ export function AuthScreen({
           )}
         </div>
       ) : (
-        <div className="row-between" style={{ alignItems: 'center' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{t.auth.title}</h2>
-            <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.8rem' }}>
-              {t.auth.subtitle}
-            </p>
-          </div>
-          <div
-            className="segmented"
-            role="group"
-            aria-label="Language"
-            style={{ width: 108, flexShrink: 0 }}
-          >
-            <button
-              type="button"
-              className={`segmented__btn ${lang === 'en' ? 'segmented__btn--active' : ''}`}
-              style={{ minHeight: 30, fontSize: '0.76rem' }}
-              onClick={() => onLangChange('en')}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              className={`segmented__btn ${lang === 'zh' ? 'segmented__btn--active' : ''}`}
-              style={{ minHeight: 30, fontSize: '0.76rem' }}
-              onClick={() => onLangChange('zh')}
-            >
-              中文
-            </button>
-          </div>
+        <div className="auth-lockup">
+          <span className="auth-lockup__eyebrow">
+            {lang === 'zh' ? 'KL 街头排便大作' : 'KL Kopitiam Arcade'}
+          </span>
+          <h1 className="auth-lockup__title">
+            POO<span className="auth-lockup__accent">THE</span>BEST
+          </h1>
+          <p className="auth-lockup__tag">{t.appTagline}</p>
         </div>
       )}
 
@@ -170,14 +151,14 @@ export function AuthScreen({
 
       {error && (
         <div className="inline-alert inline-alert--error" role="alert">
-          <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+          <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           <span>{error}</span>
         </div>
       )}
 
       {emailSent && (
         <div className="inline-alert inline-alert--success" role="status">
-          <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+          <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           <span>
             {lang === 'zh'
               ? '验证邮件已发送！请去邮箱点击链接，再回来登录。'
@@ -186,22 +167,23 @@ export function AuthScreen({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="stack-xs">
+      <form onSubmit={handleSubmit} className="stack-xs" style={{ gap: 7 }}>
         {tab === 'signup' && (
-          <>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: 7 }}>
             <div>
               <label className="field-label" htmlFor="auth-username">
                 {t.auth.usernameLabel}
               </label>
               <input
                 id="auth-username"
-                className="toy-input"
+                className="pop-input"
                 type="text"
                 maxLength={24}
-                placeholder={lang === 'zh' ? '例如：KL 便神' : 'e.g. Kopi Boss'}
+                placeholder={lang === 'zh' ? 'KL 便神' : 'Kopi Boss'}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="nickname"
+                style={{ minHeight: 38 }}
               />
             </div>
 
@@ -211,6 +193,7 @@ export function AuthScreen({
                 <button
                   type="button"
                   className={`segmented__btn ${gender === 'male' ? 'segmented__btn--active' : ''}`}
+                  style={{ minHeight: 30, fontSize: '0.73rem' }}
                   onClick={() => onGenderChange('male')}
                 >
                   👦 {t.avatar.male}
@@ -218,13 +201,14 @@ export function AuthScreen({
                 <button
                   type="button"
                   className={`segmented__btn ${gender === 'female' ? 'segmented__btn--active' : ''}`}
+                  style={{ minHeight: 30, fontSize: '0.73rem' }}
                   onClick={() => onGenderChange('female')}
                 >
                   👧 {t.avatar.female}
                 </button>
               </div>
             </div>
-          </>
+          </div>
         )}
 
         <div>
@@ -233,13 +217,14 @@ export function AuthScreen({
           </label>
           <input
             id="auth-email"
-            className="toy-input"
+            className="pop-input"
             type="email"
             required
             placeholder="boss@poothebest.my"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
+            style={{ minHeight: 38 }}
           />
         </div>
 
@@ -249,7 +234,7 @@ export function AuthScreen({
           </label>
           <input
             id="auth-password"
-            className="toy-input"
+            className="pop-input"
             type="password"
             required
             minLength={6}
@@ -257,19 +242,20 @@ export function AuthScreen({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+            style={{ minHeight: 38 }}
           />
         </div>
 
         <button
           type="submit"
-          className="toy-btn toy-btn--amber toy-btn--block"
+          className="pop-btn pop-btn--coral pop-btn--block"
           disabled={loading !== null}
-          style={{ marginTop: 4 }}
+          style={{ marginTop: 2, minHeight: 42 }}
         >
           {loading === 'auth' ? (
             <span className="spinner" />
           ) : tab === 'signup' ? (
-            <UserPlus size={18} />
+            <UserPlus size={17} />
           ) : null}
           <span>{tab === 'login' ? t.auth.loginBtn : t.auth.signupBtn}</span>
         </button>
@@ -282,23 +268,26 @@ export function AuthScreen({
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              color: 'var(--espresso-muted)',
-              fontSize: '0.76rem',
+              color: 'var(--ink-muted)',
+              fontSize: '0.7rem',
               fontWeight: 700,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
             }}
           >
-            <span style={{ flex: 1, height: 1.5, background: 'rgba(58,36,22,0.16)' }} />
+            <span style={{ flex: 1, height: 1.5, background: 'var(--hairline)' }} />
             <span>{lang === 'zh' ? '或先试玩' : 'OR'}</span>
-            <span style={{ flex: 1, height: 1.5, background: 'rgba(58,36,22,0.16)' }} />
+            <span style={{ flex: 1, height: 1.5, background: 'var(--hairline)' }} />
           </div>
 
           <button
             type="button"
-            className="toy-btn toy-btn--primary toy-btn--block"
+            className="pop-btn pop-btn--pandan pop-btn--block"
             disabled={loading !== null}
             onClick={handleGuest}
+            style={{ minHeight: 42 }}
           >
-            {loading === 'guest' ? <span className="spinner" /> : <Sparkles size={18} />}
+            {loading === 'guest' ? <span className="spinner" /> : <Sparkles size={17} />}
             <span>{t.auth.guestBtn}</span>
           </button>
         </>
@@ -309,7 +298,7 @@ export function AuthScreen({
   if (isUpgrade) {
     return (
       <div
-        className="modal-backdrop"
+        className="modal-backdrop modal-backdrop--sheet"
         role="dialog"
         aria-modal="true"
         aria-label={t.auth.upgradeBtn}
@@ -317,10 +306,15 @@ export function AuthScreen({
           if (e.target === e.currentTarget && onClose) onClose();
         }}
       >
-        <div className="modal-card">{formContent}</div>
+        <div className="modal-card modal-card--sheet">
+          <div className="modal-sheet-handle" aria-hidden="true">
+            <span className="sheet-grab-pill" />
+          </div>
+          {formContent}
+        </div>
       </div>
     );
   }
 
-  return <div className="toy-card">{formContent}</div>;
+  return <div style={{ paddingTop: 2 }}>{formContent}</div>;
 }
