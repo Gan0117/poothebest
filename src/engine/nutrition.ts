@@ -18,6 +18,7 @@ export const BASE_MAX_FULLNESS = 100;
 export const AF1_MAX_FULLNESS = 70;
 export const MIN_TOILET_FULLNESS_RATIO = 0.3;
 export const BASE_APPRAISAL_FEE = 12;
+export const APPRAISER_BUYBACK_RATIO = 0.7;
 export const STARTING_MONEY = 30;
 export const MAX_CONGEE_PER_DAY = 1;
 export const STARTING_BAG_CAPACITY = 5;
@@ -451,6 +452,10 @@ export function computeFlushEarnings(
     earnings *= 1 - penaltyPct / 100;
   }
   return round2(earnings);
+}
+
+export function computeSellAppraisedEarnings(originalFlushEarnings: number): number {
+  return round2(Math.max(0, originalFlushEarnings) * APPRAISER_BUYBACK_RATIO);
 }
 
 export function evaluateDailyStool({

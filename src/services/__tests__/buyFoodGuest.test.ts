@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  buyCosmetics,
   buyFood,
   completeDayStool,
+  equipRankedStool,
   loadProfile,
+  saveStoolToBag,
+  sellAppraisedStool,
   signInAsGuest,
 } from '../gameApi';
 
@@ -205,5 +209,137 @@ describe('buyFood persistence & invariants (guest mode)', () => {
       passiveEffectValue: 5,
     });
     expect(recovered.profile.poorStoolStreak).toBe(0);
+  });
+
+  it('supports purchasing wardrobe cosmetics and selling appraised stools at -30%', async () => {
+    const { profile } = await signInAsGuest('Fashion Boss', 'male', {
+      hairStyle: 'short',
+      hairColor: '#2B1B12',
+      topStyle: 'tshirt',
+      topColor: '#38B75D',
+      bottomStyle: 'shorts',
+      bottomColor: '#3A4F7A',
+      accessory: 'none',
+      gear: 'none',
+      shoeStyle: 'sneakers',
+      shoeColor: '#3A2416',
+    }, 'en');
+    expect(profile?.money).toBe(30);
+
+    // Reject purchasing beyond wallet
+    await expect(buyCosmetics(['acc:crown'])).rejects.toThrow(/Insufficient/i);
+
+    // Buy sandals (RM 8) + cap (RM 10) = RM 18 -> RM 12 left
+    const afterBuy = await buyCosmetics(['shoe:sandals', 'acc:cap']);
+    expect(afterBuy.money).toBe(12);
+    expect(afterBuy.ownedCosmetics).toContain('shoe:sandals');
+    expect(afterBuy.ownedCosmetics).toContain('acc:cap');
+
+    // Re-buying already-owned items charges RM 0
+    const afterRebuy = await buyCosmetics(['shoe:sandals', 'acc:cap']);
+    expect(afterRebuy.money).toBe(12);
+
+    // Reload persists ownedCosmetics
+    const reloaded = await loadProfile();
+    expect(reloaded?.ownedCosmetics).toContain('shoe:sandals');
+    expect(reloaded?.ownedCosmetics).toContain('acc:cap');
+
+    // Appraise a stool (fee RM 12 -> RM 0 left), then sell to Appraiser for 70% of RM 20 = RM 14
+    await buyFood('free_plain_congee', null, 'breakfast');
+    const appraised = await completeDayStool({
+      dayNumber: 1,
+      bristolType: 4,
+      colorVariant: 'brown',
+      healthScore: 85,
+      minigameStats: {
+        underSec: 0.5,
+        perfectSec: 5,
+        overSec: 0.5,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      mealsSummary: [],
+      af1Triggered: false,
+      af2Triggered: false,
+      actionTaken: 'appraised',
+      flushEarnings: 0,
+      appraisalFee: 12,
+      critiqueEn: '',
+      critiqueZh: '',
+      passiveEffectCode: 'health_plus_5',
+      passiveEffectValue: 5,
+    });
+    expect(appraised.profile.money).toBe(0);
+
+    const sold = await sellAppraisedStool(appraised.record.id, 20);
+    expect(sold.record.actionTaken).toBe('sold');
+    expect(sold.record.flushEarnings).toBe(14);
+    expect(sold.profile.money).toBe(14);
+
+    // Cannot double-sell an already sold stool
+    await expect(sellAppraisedStool(appraised.record.id, 20)).rejects.toThrow(/appraised/i);
+
+    // Cannot sell a stool saved in container or equipped on ranking
+    await buyFood('free_plain_congee', null, 'breakfast');
+    const inBagRec = await completeDayStool({
+      dayNumber: 2,
+      bristolType: 3,
+      colorVariant: 'brown',
+      healthScore: 60,
+      minigameStats: {
+        underSec: 1,
+        perfectSec: 4,
+        overSec: 1,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      mealsSummary: [],
+      af1Triggered: false,
+      af2Triggered: false,
+      actionTaken: 'appraised',
+      flushEarnings: 0,
+      appraisalFee: 12,
+      critiqueEn: '',
+      critiqueZh: '',
+      passiveEffectCode: 'health_plus_3',
+      passiveEffectValue: 3,
+    });
+    await saveStoolToBag(inBagRec.record.id);
+    await expect(sellAppraisedStool(inBagRec.record.id, 15)).rejects.toThrow(/container/i);
+
+    await buyFood('free_plain_congee', null, 'breakfast');
+    const rankedRec = await completeDayStool({
+      dayNumber: 3,
+      bristolType: 4,
+      colorVariant: 'brown',
+      healthScore: 88,
+      minigameStats: {
+        underSec: 0.5,
+        perfectSec: 5,
+        overSec: 0.5,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      mealsSummary: [],
+      af1Triggered: false,
+      af2Triggered: false,
+      actionTaken: 'appraised',
+      flushEarnings: 0,
+      appraisalFee: 0,
+      critiqueEn: '',
+      critiqueZh: '',
+      passiveEffectCode: 'health_plus_5',
+      passiveEffectValue: 5,
+    });
+    await equipRankedStool({
+      stoolRecordId: rankedRec.record.id,
+      stoolName: 'Golden Classic',
+      passiveEffectLabelEn: '+5 Health',
+      passiveEffectLabelZh: '+5 健康',
+    });
+    await expect(sellAppraisedStool(rankedRec.record.id, 20)).rejects.toThrow(/ranked/i);
   });
 });

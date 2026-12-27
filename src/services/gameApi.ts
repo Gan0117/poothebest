@@ -4,12 +4,17 @@ import { getFoodById } from '../data/shops';
 import {
   canGoToToilet,
   computeFlushEarnings,
+  computeSellAppraisedEarnings,
   getEffectiveFullness,
   getMaxFullness,
   hasEatenCongeeToday,
   isPoorStool,
 } from '../engine/nutrition';
 import { getPassiveEffectByCode } from '../data/stoolEffects';
+import {
+  getCosmeticItem,
+  normalizeOwnedCosmetics,
+} from '../data/wardrobeCatalog';
 import { supabase } from '../lib/supabase';
 import type {
   AvatarConfig,
@@ -59,6 +64,7 @@ interface ProfileRow {
   daily_meals?: ConsumedFood[] | null;
   poor_stool_streak?: number | null;
   bag_capacity?: number;
+  owned_cosmetics?: string[] | null;
   onboarding_completed: boolean;
   debuff_af1_max_fullness: boolean;
   debuff_af2_constipation: boolean;
@@ -75,7 +81,7 @@ interface StoolRecordRow {
   meals_summary: ConsumedFood[];
   af1_triggered: boolean;
   af2_triggered: boolean;
-  action_taken: 'flushed' | 'appraised' | 'stored';
+  action_taken: 'flushed' | 'appraised' | 'stored' | 'sold';
   in_bag?: boolean;
   flush_earnings: number | string;
   appraisal_fee: number | string;
@@ -137,7 +143,7 @@ export interface CompleteDayStoolPayload {
   mealsSummary: ConsumedFood[];
   af1Triggered: boolean;
   af2Triggered: boolean;
-  actionTaken: 'flushed' | 'appraised' | 'stored';
+  actionTaken: 'flushed' | 'appraised' | 'stored' | 'sold';
   storeInBag?: boolean;
   flushEarnings: number;
   appraisalFee: number;
@@ -175,18 +181,20 @@ function roundRm(value: number): number {
 }
 
 function mapProfileRow(row: ProfileRow, isGuest: boolean): PlayerProfile {
+  const avatarConfig = normalizeAvatarConfig(row.avatar_config);
   return {
     id: row.id,
     isGuest,
     username: row.username,
     gender: row.gender,
-    avatarConfig: normalizeAvatarConfig(row.avatar_config),
+    avatarConfig,
     language: row.language,
     money: Number(row.money),
     currentDay: Number(row.current_day),
     dailyMeals: Array.isArray(row.daily_meals) ? row.daily_meals : [],
     poorStoolStreak: Number(row.poor_stool_streak ?? 0),
     bagCapacity: Number(row.bag_capacity ?? 5),
+    ownedCosmetics: normalizeOwnedCosmetics(row.owned_cosmetics, avatarConfig, row.gender),
     onboardingCompleted: Boolean(row.onboarding_completed),
     debuffAf1MaxFullness: Boolean(row.debuff_af1_max_fullness),
     debuffAf2Constipation: Boolean(row.debuff_af2_constipation),
@@ -257,6 +265,11 @@ function readGuestState(): GuestState | null {
         dailyMeals: Array.isArray(parsed.profile.dailyMeals) ? parsed.profile.dailyMeals : [],
         poorStoolStreak: Number(parsed.profile.poorStoolStreak ?? 0),
         bagCapacity: Number(parsed.profile.bagCapacity ?? 5),
+        ownedCosmetics: normalizeOwnedCosmetics(
+          parsed.profile.ownedCosmetics,
+          parsed.profile.avatarConfig,
+          parsed.profile.gender,
+        ),
       },
       records: Array.isArray(parsed.records)
         ? parsed.records.map((r) => ({ ...r, inBag: Boolean(r.inBag) }))
@@ -595,6 +608,7 @@ export async function signInAsGuest(
         dailyMeals: [],
         poorStoolStreak: 0,
         bagCapacity: 5,
+        ownedCosmetics: normalizeOwnedCosmetics(null, avatarConfig, gender),
         onboardingCompleted: false,
         debuffAf1MaxFullness: false,
         debuffAf2Constipation: false,
@@ -622,13 +636,25 @@ export async function loadProfile(userId?: string): Promise<PlayerProfile | null
     if (isSelf && !session.user.is_anonymous) {
       clearGuestState();
     }
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('profiles')
       .select(
-        'id, username, gender, avatar_config, language, money, current_day, daily_meals, poor_stool_streak, bag_capacity, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
+        'id, username, gender, avatar_config, language, money, current_day, daily_meals, poor_stool_streak, bag_capacity, owned_cosmetics, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
       )
       .eq('id', targetId)
       .maybeSingle();
+
+    if (error && (error.code === '42703' || /owned_cosmetics/i.test(error.message))) {
+      const fallback = await supabase
+        .from('profiles')
+        .select(
+          'id, username, gender, avatar_config, language, money, current_day, daily_meals, poor_stool_streak, bag_capacity, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
+        )
+        .eq('id', targetId)
+        .maybeSingle();
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error) throw new Error(error.message);
     if (data) {
@@ -1150,6 +1176,122 @@ export async function flushBagStool(
   const updatedProfile: PlayerProfile = {
     ...guest.profile,
     money: roundRm(guest.profile.money + earnings),
+  };
+  writeGuestState({
+    ...guest,
+    profile: updatedProfile,
+    records: guest.records.map((r) => (r.id === stoolRecordId ? updatedRecord : r)),
+  });
+  return { record: updatedRecord, profile: updatedProfile };
+}
+
+export async function buyCosmetics(itemIds: string[]): Promise<PlayerProfile> {
+  const uniqueIds = Array.from(new Set(itemIds.map((id) => id.trim()).filter(Boolean)));
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('buy_cosmetics', {
+      p_item_ids: uniqueIds,
+    });
+    if (error) throw new Error(error.message);
+    return mapProfileRow(data as ProfileRow, Boolean(session.user.is_anonymous));
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const ownedSet = new Set(
+    normalizeOwnedCosmetics(
+      guest.profile.ownedCosmetics,
+      guest.profile.avatarConfig,
+      guest.profile.gender,
+    ),
+  );
+
+  let totalCost = 0;
+  const toAdd: string[] = [];
+  for (const id of uniqueIds) {
+    const item = getCosmeticItem(id);
+    if (!item) throw new Error(`Unknown cosmetic item: ${id}`);
+    if (!ownedSet.has(id)) {
+      totalCost += item.priceRm;
+      toAdd.push(id);
+    }
+  }
+
+  if (toAdd.length === 0) return guest.profile;
+  totalCost = roundRm(totalCost);
+  if (guest.profile.money < totalCost) {
+    throw new Error('Insufficient funds for cosmetics.');
+  }
+
+  for (const id of toAdd) ownedSet.add(id);
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money - totalCost),
+    ownedCosmetics: Array.from(ownedSet),
+  };
+  writeGuestState({ ...guest, profile: updatedProfile });
+  return updatedProfile;
+}
+
+export async function sellAppraisedStool(
+  stoolRecordId: string,
+  expectedOriginalFlushEarnings: number,
+): Promise<CompleteDayStoolResult> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('sell_appraised_stool', {
+      p_stool_record_id: stoolRecordId,
+    });
+    if (error) throw new Error(error.message);
+    const parsed = data as CompleteDayRpcResponse;
+    return {
+      record: mapStoolRecordRow(parsed.record),
+      profile: mapProfileRow(parsed.profile, Boolean(session.user.is_anonymous)),
+    };
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const target = guest.records.find((r) => r.id === stoolRecordId);
+  if (!target) throw new Error('Stool record not found.');
+  if (target.actionTaken !== 'appraised') {
+    throw new Error('Only appraised stools can be sold to the Appraiser.');
+  }
+  if (target.inBag) {
+    throw new Error('Remove from container before selling.');
+  }
+  if (guest.activeRanking?.stoolRecordId === stoolRecordId) {
+    throw new Error('Cannot sell the currently ranked stool.');
+  }
+
+  const activeEffect = guest.activeRanking
+    ? getPassiveEffectByCode(guest.activeRanking.passiveEffectCode)
+    : null;
+  const fallbackStreak =
+    isPoorStool(target.bristolType, target.healthScore) &&
+    target.dayNumber === guest.profile.currentDay - 1
+      ? Math.max(0, guest.profile.poorStoolStreak - 1)
+      : guest.profile.poorStoolStreak;
+  const computedOriginal = computeFlushEarnings(
+    target.bristolType,
+    target.healthScore,
+    0,
+    activeEffect,
+    fallbackStreak,
+  );
+  const originalBase =
+    expectedOriginalFlushEarnings > 0 ? expectedOriginalFlushEarnings : computedOriginal;
+  const sellEarnings = computeSellAppraisedEarnings(originalBase);
+
+  const updatedRecord: StoolRecord = {
+    ...target,
+    actionTaken: 'sold',
+    flushEarnings: sellEarnings,
+    inBag: false,
+  };
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money + sellEarnings),
   };
   writeGuestState({
     ...guest,

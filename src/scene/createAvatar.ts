@@ -14,6 +14,7 @@ export interface AvatarUpdateOptions {
   seated: boolean;
   strainIntensity: number;
   hemorrhoidFlash: boolean;
+  walkSpeed?: number;
 }
 
 export interface AvatarHandle {
@@ -842,24 +843,34 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
       seatLerp += (targetSeat - seatLerp) * 0.14;
 
       const strain = Math.max(0, Math.min(1, opts.strainIntensity));
+      const walk = opts.seated ? 0 : Math.max(0, Math.min(1, opts.walkSpeed ?? 0));
       const breath = Math.sin(t * 2.4) * 0.016;
+      const walkBob = walk > 0.01 ? Math.abs(Math.sin(t * 15)) * 0.08 * walk : 0;
       const shakeFreq = opts.hemorrhoidFlash ? 44 : 28;
       const shakeAmp = strain * 0.032 + (opts.hemorrhoidFlash ? 0.045 : 0);
 
-      // Base body transform (drop slightly when seated on toilet).
-      bodyPivot.position.y = seatLerp * -0.02 + breath + Math.abs(Math.sin(t * 36)) * (opts.hemorrhoidFlash ? 0.025 : 0);
+      // Base body transform (drop slightly when seated on toilet, bob briskly when walking in).
+      bodyPivot.position.y =
+        seatLerp * -0.02 +
+        breath +
+        walkBob +
+        Math.abs(Math.sin(t * 36)) * (opts.hemorrhoidFlash ? 0.025 : 0);
       bodyPivot.position.x = Math.sin(t * shakeFreq) * shakeAmp;
-      bodyPivot.rotation.x = seatLerp * 0.14 + strain * 0.18;
-      bodyPivot.rotation.z = Math.sin(t * (shakeFreq * 0.7)) * (strain * 0.035 + (opts.hemorrhoidFlash ? 0.04 : 0));
+      bodyPivot.rotation.x = seatLerp * 0.14 + strain * 0.18 + walk * 0.08;
+      bodyPivot.rotation.z =
+        Math.sin(t * (shakeFreq * 0.7)) * (strain * 0.035 + (opts.hemorrhoidFlash ? 0.04 : 0)) +
+        Math.sin(t * 15) * 0.03 * walk;
 
-      // Legs swing smoothly forward when seated.
-      for (const hip of legPivots) {
-        hip.rotation.x = seatLerp * -1.42;
-      }
+      // Legs swing smoothly forward when seated or stride briskly when walking.
+      const stride = Math.sin(t * 15) * 0.55 * walk;
+      legPivots[0].rotation.x = seatLerp * -1.42 + stride;
+      legPivots[1].rotation.x = seatLerp * -1.42 - stride;
 
-      // Arms swing slightly forward/down when straining or gently sway when standing.
-      armPivots[0].rotation.x = seatLerp * -0.65 - strain * 0.28 + Math.sin(t * 2.1) * 0.05;
-      armPivots[1].rotation.x = seatLerp * -0.65 - strain * 0.28 - Math.sin(t * 2.1) * 0.05;
+      // Arms swing slightly forward/down when straining, oppositely during walk, or sway gently.
+      armPivots[0].rotation.x =
+        seatLerp * -0.65 - strain * 0.28 - stride * 0.85 + Math.sin(t * 2.1) * 0.05 * (1 - walk);
+      armPivots[1].rotation.x =
+        seatLerp * -0.65 - strain * 0.28 + stride * 0.85 - Math.sin(t * 2.1) * 0.05 * (1 - walk);
       armPivots[0].rotation.z = -0.2 - strain * 0.12;
       armPivots[1].rotation.z = 0.2 + strain * 0.12;
 

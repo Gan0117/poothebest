@@ -37,6 +37,7 @@ interface StoolRevealPanelProps {
   bagCapacity: number;
   decision: 'pending' | 'flushed' | 'appraised' | 'stored';
   savedRecord: StoolRecord | null;
+  sellAppraisedAmount: number;
   busy: boolean;
   error: string | null;
   onFlush: () => void;
@@ -44,6 +45,7 @@ interface StoolRevealPanelProps {
   onStoreInBag: () => void;
   onSaveAppraisedToBag: () => void;
   onEquipRanked: () => void;
+  onSellToAppraiser: () => void;
   onNextDay: () => void;
   onOpenUpgrade: () => void;
 }
@@ -62,6 +64,7 @@ export function StoolRevealPanel({
   bagCapacity,
   decision,
   savedRecord,
+  sellAppraisedAmount,
   busy,
   error,
   onFlush,
@@ -69,6 +72,7 @@ export function StoolRevealPanel({
   onStoreInBag,
   onSaveAppraisedToBag,
   onEquipRanked,
+  onSellToAppraiser,
   onNextDay,
   onOpenUpgrade,
 }: StoolRevealPanelProps) {
@@ -636,7 +640,22 @@ export function StoolRevealPanel({
 
             <button
               type="button"
-              className="pop-btn pop-btn--surface pop-btn--block"
+              className="pop-btn pop-btn--durian pop-btn--block tabular"
+              disabled={busy || Boolean(savedRecord?.inBag)}
+              onClick={onSellToAppraiser}
+            >
+              <Coins size={16} />
+              <span>
+                {t.reveal.sellAppraisedBtn} • +RM {sellAppraisedAmount.toFixed(2)} (-30%)
+              </span>
+            </button>
+            <div className="muted" style={{ textAlign: 'center', fontSize: '0.68rem', lineHeight: 1.3 }}>
+              {t.reveal.sellAppraisedHint}
+            </div>
+
+            <button
+              type="button"
+              className="pop-btn pop-btn--ghost pop-btn--block"
               disabled={busy}
               onClick={onNextDay}
             >

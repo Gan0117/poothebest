@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Dices } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
 import { AvatarModal } from './components/AvatarModal';
 import { BagModal } from './components/BagModal';
@@ -18,6 +18,7 @@ import {
   canGoToToilet,
   checkAf1Triggered,
   computeFlushEarnings,
+  computeSellAppraisedEarnings,
   computeStoolMetrics,
   evaluateDailyStool,
   getAppraisalFee,
@@ -28,6 +29,7 @@ import {
 import { StageCanvas, type SceneMode } from './scene/StageCanvas';
 import {
   appraiseBagStool,
+  buyCosmetics,
   buyFood,
   completeDayStool,
   equipRankedStool,
@@ -40,6 +42,7 @@ import {
   removeStoolFromBag,
   saveProfile,
   saveStoolToBag,
+  sellAppraisedStool,
   signOut,
   subscribeAuthState,
   upgradeBagCapacity,
@@ -60,7 +63,49 @@ import type {
   StoolRecord,
 } from './types/game';
 
-type GamePhase = 'auth' | 'day' | 'af1_alert' | 'toilet' | 'reveal';
+type GamePhase = 'auth' | 'day' | 'wardrobe' | 'af1_alert' | 'toilet_intro' | 'toilet' | 'reveal';
+
+const RANDOM_HAIR_STYLES: AvatarConfig['hairStyle'][] = ['short', 'bob', 'curly', 'bun'];
+const RANDOM_HAIR_COLORS = ['#2B1B12', '#5B3A29', '#8D5524', '#C68B59', '#1E1E24', '#A83232'];
+const RANDOM_TOP_STYLES: NonNullable<AvatarConfig['topStyle']>[] = [
+  'tshirt',
+  'apron',
+  'hoodie',
+  'batik',
+  'baju_kurung',
+  'jacket',
+];
+const RANDOM_TOP_COLORS = ['#00B894', '#FF5A36', '#6C5CE7', '#FFB800', '#3B82F6', '#1F2438', '#E0528A'];
+const RANDOM_BOTTOM_STYLES: NonNullable<AvatarConfig['bottomStyle']>[] = [
+  'shorts',
+  'skirt',
+  'pants',
+  'sarong',
+];
+const RANDOM_BOTTOM_COLORS = ['#181C2E', '#3A4F7A', '#4E6B50', '#6E5A4F', '#8B2635', '#B56B45'];
+const RANDOM_ACCESSORIES: AvatarConfig['accessory'][] = [
+  'none',
+  'cap',
+  'glasses',
+  'tudung',
+  'sunglasses',
+  'songkok',
+  'headphones',
+  'crown',
+];
+const RANDOM_GEARS: NonNullable<AvatarConfig['gear']>[] = ['none', 'scarf', 'crossbody', 'backpack'];
+const RANDOM_SHOES: NonNullable<AvatarConfig['shoeStyle']>[] = ['sneakers', 'sandals', 'boots'];
+const RANDOM_SHOE_COLORS = ['#3A2416', '#1F2438', '#FF5A36', '#00B894', '#FFB800', '#F7F9FC'];
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
 
 const DEFAULT_AVATAR: AvatarConfig = {
   hairStyle: 'short',
@@ -147,6 +192,7 @@ export default function App() {
   // Day loop state
   const [isNight, setIsNight] = useState(false);
   const [activeShopId, setActiveShopId] = useState<ShopId | null>(null);
+  const [transitionDir, setTransitionDir] = useState<-1 | 1>(1);
   const [consumedFoods, setConsumedFoods] = useState<ConsumedFood[]>([]);
   const [buyingFood, setBuyingFood] = useState(false);
 
@@ -165,6 +211,7 @@ export default function App() {
   const [revealStartStreak, setRevealStartStreak] = useState(0);
   const [savedRecord, setSavedRecord] = useState<StoolRecord | null>(null);
   const [revealBusy, setRevealBusy] = useState(false);
+  const [appraisalIntro, setAppraisalIntro] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
 
   // Super Mega Container (bag) state
@@ -173,14 +220,19 @@ export default function App() {
   const [bagBusyId, setBagBusyId] = useState<string | null>(null);
   const [bagUpgrading, setBagUpgrading] = useState(false);
 
-  // Modals & avatar preview
+  // Modals & full-page wardrobe preview
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [upgradeGender, setUpgradeGender] = useState<Gender>('male');
   const [previewGender, setPreviewGender] = useState<Gender>('male');
   const [previewAvatar, setPreviewAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
+  const [wardrobeYaw, setWardrobeYaw] = useState(0);
+  const wardrobeDragRef = useRef<{ startX: number; startYaw: number; active: boolean }>({
+    startX: 0,
+    startYaw: 0,
+    active: false,
+  });
 
   // Toast feedback
   const [toast, setToast] = useState<string | null>(null);
@@ -274,18 +326,33 @@ export default function App() {
     };
   }, [hydrateRanking]);
 
-  // Escape closes active overlay modals
+  // Escape closes active overlay modals or leaves wardrobe
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (showLeaderboard) setShowLeaderboard(false);
       else if (showBagModal) setShowBagModal(false);
-      else if (showAvatarModal) setShowAvatarModal(false);
       else if (showUpgradeModal) setShowUpgradeModal(false);
+      else if (phase === 'wardrobe' && profile) {
+        setPreviewGender(profile.gender);
+        setPreviewAvatar(profile.avatarConfig);
+        setPhase('day');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showLeaderboard, showBagModal, showAvatarModal, showUpgradeModal]);
+  }, [showLeaderboard, showBagModal, showUpgradeModal, phase, profile]);
+
+  // 1.5s Pooping Time cutscene transitions smoothly into toilet minigame
+  useEffect(() => {
+    if (phase !== 'toilet_intro') return;
+    const timer = window.setTimeout(() => {
+      setPhase('toilet');
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [phase]);
 
   const t = I18N[lang];
 
@@ -368,8 +435,34 @@ export default function App() {
     if (!profile) return;
     setPreviewGender(profile.gender);
     setPreviewAvatar(profile.avatarConfig);
-    setShowAvatarModal(true);
+    setWardrobeYaw(0);
+    setPhase('wardrobe');
   }, [profile]);
+
+  const handleCloseWardrobe = useCallback(() => {
+    if (profile) {
+      setPreviewGender(profile.gender);
+      setPreviewAvatar(profile.avatarConfig);
+    }
+    setPhase('day');
+  }, [profile]);
+
+  const handleRandomizeWardrobe = useCallback(() => {
+    const nextGender: Gender = Math.random() > 0.5 ? 'female' : 'male';
+    setPreviewGender(nextGender);
+    setPreviewAvatar({
+      hairStyle: pickRandom(RANDOM_HAIR_STYLES),
+      hairColor: pickRandom(RANDOM_HAIR_COLORS),
+      topStyle: pickRandom(RANDOM_TOP_STYLES),
+      topColor: pickRandom(RANDOM_TOP_COLORS),
+      bottomStyle: pickRandom(RANDOM_BOTTOM_STYLES),
+      bottomColor: pickRandom(RANDOM_BOTTOM_COLORS),
+      accessory: pickRandom(RANDOM_ACCESSORIES),
+      gear: pickRandom(RANDOM_GEARS),
+      shoeStyle: pickRandom(RANDOM_SHOES),
+      shoeColor: pickRandom(RANDOM_SHOE_COLORS),
+    });
+  }, []);
 
   const handleSaveAvatar = useCallback(
     async (nextGender: Gender, nextConfig: AvatarConfig) => {
@@ -377,8 +470,22 @@ export default function App() {
       setProfile(updated);
       setPreviewGender(updated.gender);
       setPreviewAvatar(updated.avatarConfig);
-      setShowAvatarModal(false);
+      setPhase('day');
       showToast(lang === 'zh' ? '造型已保存！' : 'Fresh look saved!');
+    },
+    [lang, showToast],
+  );
+
+  const handleBuyAndSaveAvatar = useCallback(
+    async (itemIds: string[], nextGender: Gender, nextConfig: AvatarConfig) => {
+      const afterBuy = await buyCosmetics(itemIds);
+      setProfile(afterBuy);
+      const updated = await saveProfile({ gender: nextGender, avatarConfig: nextConfig });
+      setProfile(updated);
+      setPreviewGender(updated.gender);
+      setPreviewAvatar(updated.avatarConfig);
+      setPhase('day');
+      showToast(lang === 'zh' ? '已购买并换上新穿搭！' : 'Bought & equipped new look!');
     },
     [lang, showToast],
   );
@@ -396,10 +503,10 @@ export default function App() {
     setConsumedFoods([]);
     setActiveShopId(null);
     setShowBagModal(false);
-    setShowAvatarModal(false);
     setShowLeaderboard(false);
     setShowUpgradeModal(false);
     setShowOnboarding(false);
+    setAppraisalIntro(false);
     setIsNight(false);
     setPhase('auth');
   }, []);
@@ -456,6 +563,11 @@ export default function App() {
     ],
   );
 
+  const handleSelectShop = useCallback((shopId: ShopId | null, dir: -1 | 1 = 1) => {
+    setTransitionDir(dir);
+    setActiveShopId(shopId);
+  }, []);
+
   const handleGoToilet = useCallback(
     (forceEmergency = false) => {
       if (!forceEmergency && !canGoToToilet(fullness, maxFullness)) {
@@ -466,7 +578,7 @@ export default function App() {
       setIsNight(true);
       setStrainIntensity(0);
       setHemorrhoidFlash(false);
-      setPhase('toilet');
+      setPhase('toilet_intro');
     },
     [fullness, maxFullness, showToast, t.shops.minFullnessHint],
   );
@@ -542,24 +654,28 @@ export default function App() {
     }
     setRevealBusy(true);
     setRevealError(null);
+    setAppraisalIntro(true);
     try {
-      const res = await completeDayStool({
-        dayNumber: profile.currentDay,
-        bristolType: evaluation.bristolType,
-        colorVariant: evaluation.colorVariant,
-        healthScore: evaluation.healthScore,
-        minigameStats: minigameResult,
-        mealsSummary: consumedFoods,
-        af1Triggered: evaluation.af1Triggered,
-        af2Triggered: evaluation.af2Triggered,
-        actionTaken: 'appraised',
-        flushEarnings: 0,
-        appraisalFee: evaluation.appraisalFee,
-        critiqueEn: evaluation.critiqueEn,
-        critiqueZh: evaluation.critiqueZh,
-        passiveEffectCode: evaluation.passiveEffect.code,
-        passiveEffectValue: evaluation.passiveEffect.value,
-      });
+      const [res] = await Promise.all([
+        completeDayStool({
+          dayNumber: profile.currentDay,
+          bristolType: evaluation.bristolType,
+          colorVariant: evaluation.colorVariant,
+          healthScore: evaluation.healthScore,
+          minigameStats: minigameResult,
+          mealsSummary: consumedFoods,
+          af1Triggered: evaluation.af1Triggered,
+          af2Triggered: evaluation.af2Triggered,
+          actionTaken: 'appraised',
+          flushEarnings: 0,
+          appraisalFee: evaluation.appraisalFee,
+          critiqueEn: evaluation.critiqueEn,
+          critiqueZh: evaluation.critiqueZh,
+          passiveEffectCode: evaluation.passiveEffect.code,
+          passiveEffectValue: evaluation.passiveEffect.value,
+        }),
+        sleep(1500),
+      ]);
       setProfile(res.profile);
       setSavedRecord(res.record);
       setEvaluation((prev) => (prev ? reconcileEvaluationWithServer(prev, res.record) : prev));
@@ -567,6 +683,7 @@ export default function App() {
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : 'Failed to appraise stool.');
     } finally {
+      setAppraisalIntro(false);
       setRevealBusy(false);
     }
   }, [profile, evaluation, minigameResult, consumedFoods, revealBusy, t.reveal.cannotAffordAppraise]);
@@ -579,9 +696,28 @@ export default function App() {
     setEvaluation(null);
     setSavedRecord(null);
     setRevealDecision('pending');
+    setAppraisalIntro(false);
     setRevealError(null);
     setPhase('day');
   }, []);
+
+  const handleSellToAppraiser = useCallback(async () => {
+    if (!savedRecord || !evaluation || revealBusy || savedRecord.inBag) return;
+    setRevealBusy(true);
+    setRevealError(null);
+    try {
+      const res = await sellAppraisedStool(savedRecord.id, evaluation.flushBaseEarnings);
+      setProfile(res.profile);
+      showToast(
+        `${t.reveal.soldToast} +RM ${res.record.flushEarnings.toFixed(2)}`,
+      );
+      handleNextDay();
+    } catch (err) {
+      setRevealError(err instanceof Error ? err.message : 'Could not sell stool.');
+    } finally {
+      setRevealBusy(false);
+    }
+  }, [savedRecord, evaluation, revealBusy, t.reveal.soldToast, showToast, handleNextDay]);
 
   const handleEquipRanked = useCallback(async () => {
     if (!savedRecord || !evaluation || revealBusy) return;
@@ -778,27 +914,39 @@ export default function App() {
   // Compute 3D Stage mode
   const stageMode: SceneMode = useMemo(() => {
     if (phase === 'auth') return 'auth';
+    if (phase === 'wardrobe') return 'wardrobe';
     if (phase === 'day') return activeShopId ? 'shop' : 'street';
-    if (phase === 'af1_alert' || phase === 'toilet') return 'toilet';
-    if (phase === 'reveal') return revealDecision === 'appraised' ? 'appraise' : 'reveal';
+    if (phase === 'af1_alert' || phase === 'toilet_intro' || phase === 'toilet') return 'toilet';
+    if (phase === 'reveal') {
+      return revealDecision === 'appraised' || appraisalIntro ? 'appraise' : 'reveal';
+    }
     return 'street';
-  }, [phase, activeShopId, revealDecision]);
+  }, [phase, activeShopId, revealDecision, appraisalIntro]);
 
   const effectiveIsNight =
-    phase === 'toilet' || phase === 'reveal' || phase === 'af1_alert' ? true : isNight;
-  const stageGender = showAvatarModal ? previewGender : profile?.gender ?? authGender;
-  const stageAvatar = showAvatarModal ? previewAvatar : profile?.avatarConfig ?? avatarConfig;
+    phase === 'toilet_intro' || phase === 'toilet' || phase === 'reveal' || phase === 'af1_alert'
+      ? true
+      : phase === 'wardrobe'
+        ? false
+        : isNight;
+  const stageGender = phase === 'wardrobe' ? previewGender : profile?.gender ?? authGender;
+  const stageAvatar = phase === 'wardrobe' ? previewAvatar : profile?.avatarConfig ?? avatarConfig;
 
   const isFullScreenDay = phase === 'day' && Boolean(profile) && !booting;
+  const isWardrobe = phase === 'wardrobe' && Boolean(profile);
+  const introCutscene =
+    phase === 'toilet_intro' ? 'toilet' : appraisalIntro ? 'appraise' : null;
 
   return (
     <div className="app-viewport">
       <main className="app-shell">
-        {/* 3D Stage Zone (Full-Screen during daytime exploration) */}
+        {/* 3D Stage Zone (Full-Screen during daytime exploration; Studio turntable in Wardrobe) */}
         <section
           className={`stage-zone ${isFullScreenDay ? 'stage-zone--fullscreen' : ''} ${
-            effectiveIsNight ? 'stage-zone--night' : ''
-          } ${hemorrhoidFlash ? 'stage-zone--pain' : ''}`}
+            isWardrobe ? 'stage-zone--wardrobe' : ''
+          } ${effectiveIsNight ? 'stage-zone--night' : ''} ${
+            hemorrhoidFlash ? 'stage-zone--pain' : ''
+          }`}
           aria-label="PooTheBest 3D stage"
         >
           <StageCanvas
@@ -807,6 +955,9 @@ export default function App() {
             gender={stageGender}
             avatarConfig={stageAvatar}
             activeShopId={activeShopId}
+            transitionDir={transitionDir}
+            wardrobeYaw={wardrobeYaw}
+            introCutscene={introCutscene}
             stoolEval={phase === 'reveal' ? evaluation : null}
             strainIntensity={phase === 'toilet' ? strainIntensity : 0}
             hemorrhoidFlash={hemorrhoidFlash}
@@ -814,7 +965,62 @@ export default function App() {
 
           {hemorrhoidFlash && <div className="stage-pain-vignette" aria-hidden="true" />}
 
-          {/* Minimal frosted EN | 中文 pill on Auth stage — leaves MAMAK signboard clear */}
+          {/* Full-page Wardrobe Stage Header + 360° Drag Zone */}
+          {isWardrobe && profile && (
+            <>
+              <div className="wardrobe-top-bar">
+                <button
+                  type="button"
+                  className="wardrobe-back-btn"
+                  onClick={handleCloseWardrobe}
+                >
+                  <ChevronLeft size={16} />
+                  <span>{t.avatar.backBtn}</span>
+                </button>
+                <span className="wardrobe-money-pill tabular">
+                  RM {profile.money.toFixed(2)}
+                </span>
+                <button
+                  type="button"
+                  className="wardrobe-back-btn"
+                  onClick={handleRandomizeWardrobe}
+                >
+                  <Dices size={15} />
+                  <span>{t.avatar.randomizeBtn}</span>
+                </button>
+              </div>
+              <div
+                className="wardrobe-drag-zone"
+                aria-label={t.avatar.dragToRotate}
+                onPointerDown={(e) => {
+                  wardrobeDragRef.current = {
+                    startX: e.clientX,
+                    startYaw: wardrobeYaw,
+                    active: true,
+                  };
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore if unsupported
+                  }
+                }}
+                onPointerMove={(e) => {
+                  if (!wardrobeDragRef.current.active) return;
+                  const dx = e.clientX - wardrobeDragRef.current.startX;
+                  setWardrobeYaw(wardrobeDragRef.current.startYaw + dx * 0.012);
+                }}
+                onPointerUp={() => {
+                  wardrobeDragRef.current.active = false;
+                }}
+                onPointerCancel={() => {
+                  wardrobeDragRef.current.active = false;
+                }}
+              />
+              <div className="wardrobe-rotate-hint">{t.avatar.dragToRotate}</div>
+            </>
+          )}
+
+          {/* Minimal frosted EN | 中文 pill on Auth stage */}
           {phase === 'auth' && (
             <div className="auth-lang-float" role="group" aria-label="Language">
               <button
@@ -834,12 +1040,13 @@ export default function App() {
             </div>
           )}
 
-          {profile && phase !== 'auth' && (
+          {/* Top panel bar ONLY displayed on main page */}
+          {profile && phase === 'day' && (
             <TopHud
               profile={profile}
               lang={lang}
               isNight={effectiveIsNight}
-              canToggleDayNight={phase === 'day'}
+              canToggleDayNight
               bagCount={bagStools.length}
               bagCapacity={profile.bagCapacity}
               activeEffect={activeEffect}
@@ -863,76 +1070,137 @@ export default function App() {
               activeShopId={activeShopId}
               consumedFoods={consumedFoods}
               buying={buyingFood}
-              onSelectShop={setActiveShopId}
+              onSelectShop={handleSelectShop}
               onBuyFood={handleBuyFood}
               onGoToilet={() => handleGoToilet(false)}
             />
           )}
         </section>
 
-        {/* Bottom Sheet (only shown in Auth, Toilet Minigame, and Reveal/Appraisal phases) */}
+        {/* Bottom Sheet (Auth, Wardrobe, Toilet Minigame, and Reveal/Appraisal phases) */}
         {!isFullScreenDay && (
-          <section className="panel-zone">
+          <section className={`panel-zone ${isWardrobe ? 'panel-zone--wardrobe' : ''}`}>
             <div className="sheet-grab-bar" aria-hidden="true">
               <span className="sheet-grab-pill" />
             </div>
 
-            <div className="panel-scroll">
-              {booting ? (
-                <div
-                  className="bento-card row-center"
-                  style={{ justifyContent: 'center', padding: 28, marginTop: 12 }}
-                >
-                  <span className="spinner" />
-                  <strong className="font-display">{t.loading}</strong>
-                </div>
-              ) : phase === 'auth' ? (
-                <AuthScreen
-                  mode="full"
-                  lang={lang}
-                  gender={authGender}
-                  avatarConfig={avatarConfig}
-                  initialError={authUrlError}
-                  onLangChange={setLang}
-                  onGenderChange={setAuthGender}
-                  onAuthenticated={handleAuthenticated}
-                />
-              ) : phase === 'toilet' && profile ? (
-                <ToiletMinigame
-                  lang={lang}
-                  hasAf2Debuff={profile.debuffAf2Constipation}
-                  activeEffect={activeEffect}
-                  onTelemetry={handleTelemetry}
-                  onComplete={handleToiletComplete}
-                />
-              ) : phase === 'reveal' && profile && evaluation && minigameResult ? (
-                <StoolRevealPanel
-                  lang={lang}
-                  evaluation={evaluation}
-                  minigameResult={minigameResult}
-                  money={profile.money}
-                  isGuest={profile.isGuest}
-                  rankBonusPct={rankBonusPct}
-                  poorStoolStreak={revealStartStreak}
-                  activeEffect={activeEffect}
-                  currentRanked={activeRankedStool}
-                  bagCount={bagStools.length}
-                  bagCapacity={profile.bagCapacity}
-                  decision={revealDecision}
-                  savedRecord={savedRecord}
-                  busy={revealBusy}
-                  error={revealError}
-                  onFlush={handleFlush}
-                  onAppraise={handleAppraise}
-                  onStoreInBag={handleStoreInBag}
-                  onSaveAppraisedToBag={handleSaveAppraisedToBag}
-                  onEquipRanked={handleEquipRanked}
-                  onNextDay={handleNextDay}
-                  onOpenUpgrade={handleOpenUpgrade}
-                />
-              ) : null}
-            </div>
+            {isWardrobe && profile ? (
+              <AvatarModal
+                lang={lang}
+                gender={previewGender}
+                avatarConfig={previewAvatar}
+                savedGender={profile.gender}
+                savedAvatarConfig={profile.avatarConfig}
+                ownedCosmetics={profile.ownedCosmetics}
+                money={profile.money}
+                onPreviewChange={(nextGender, nextConfig) => {
+                  setPreviewGender(nextGender);
+                  setPreviewAvatar(nextConfig);
+                }}
+                onSaveOwned={handleSaveAvatar}
+                onBuyAndSave={handleBuyAndSaveAvatar}
+              />
+            ) : (
+              <div className="panel-scroll">
+                {booting ? (
+                  <div
+                    className="bento-card row-center"
+                    style={{ justifyContent: 'center', padding: 28, marginTop: 12 }}
+                  >
+                    <span className="spinner" />
+                    <strong className="font-display">{t.loading}</strong>
+                  </div>
+                ) : phase === 'auth' ? (
+                  <AuthScreen
+                    mode="full"
+                    lang={lang}
+                    gender={authGender}
+                    avatarConfig={avatarConfig}
+                    initialError={authUrlError}
+                    onLangChange={setLang}
+                    onGenderChange={setAuthGender}
+                    onAuthenticated={handleAuthenticated}
+                  />
+                ) : phase === 'toilet' && profile ? (
+                  <ToiletMinigame
+                    lang={lang}
+                    hasAf2Debuff={profile.debuffAf2Constipation}
+                    activeEffect={activeEffect}
+                    onTelemetry={handleTelemetry}
+                    onComplete={handleToiletComplete}
+                  />
+                ) : phase === 'reveal' && profile && evaluation && minigameResult ? (
+                  <StoolRevealPanel
+                    lang={lang}
+                    evaluation={evaluation}
+                    minigameResult={minigameResult}
+                    money={profile.money}
+                    isGuest={profile.isGuest}
+                    rankBonusPct={rankBonusPct}
+                    poorStoolStreak={revealStartStreak}
+                    activeEffect={activeEffect}
+                    currentRanked={activeRankedStool}
+                    bagCount={bagStools.length}
+                    bagCapacity={profile.bagCapacity}
+                    decision={revealDecision}
+                    savedRecord={savedRecord}
+                    sellAppraisedAmount={computeSellAppraisedEarnings(evaluation.flushBaseEarnings)}
+                    busy={revealBusy}
+                    error={revealError}
+                    onFlush={handleFlush}
+                    onAppraise={handleAppraise}
+                    onStoreInBag={handleStoreInBag}
+                    onSaveAppraisedToBag={handleSaveAppraisedToBag}
+                    onEquipRanked={handleEquipRanked}
+                    onSellToAppraiser={handleSellToAppraiser}
+                    onNextDay={handleNextDay}
+                    onOpenUpgrade={handleOpenUpgrade}
+                  />
+                ) : null}
+              </div>
+            )}
           </section>
+        )}
+
+        {/* 1.5s Fancy Pooping Time Intro Cutscene */}
+        {phase === 'toilet_intro' && (
+          <div className="poop-cutscene-overlay" role="status" aria-live="assertive">
+            <div className="poop-cutscene__rays" aria-hidden="true" />
+            <div className="poop-cutscene__core">
+              <span className="pill pill--ink" style={{ fontSize: '0.72rem' }}>
+                {t.cutscene.poopBadge}
+              </span>
+              <div className="poop-cutscene__emoji" aria-hidden="true">
+                🚽⚡🔥
+              </div>
+              <h2 className="poop-cutscene__title">{t.cutscene.poopTitle}</h2>
+              <p className="poop-cutscene__sub">{t.cutscene.poopSub}</p>
+              <div className="poop-cutscene__bar" aria-hidden="true">
+                <div className="poop-cutscene__bar-fill" />
+              </div>
+              <strong style={{ fontSize: '0.8rem', letterSpacing: '0.06em' }}>
+                {t.cutscene.poopReady}
+              </strong>
+            </div>
+          </div>
+        )}
+
+        {/* 1.5s Theatrical Appraisal Intro Cutscene */}
+        {appraisalIntro && (
+          <div className="appraise-cutscene-overlay" role="status" aria-live="assertive">
+            <div className="appraise-cutscene__spot" aria-hidden="true" />
+            <span className="pill pill--durian-solid" style={{ fontSize: '0.7rem', zIndex: 2 }}>
+              {t.cutscene.appraiseBadge}
+            </span>
+            <div className="appraise-cutscene__emblem" aria-hidden="true">
+              🧐✨
+            </div>
+            <h2 className="appraise-cutscene__title">{t.cutscene.appraiseTitle}</h2>
+            <p className="appraise-cutscene__sub">{t.cutscene.appraiseSub}</p>
+            <div className="appraise-cutscene__bar" aria-hidden="true">
+              <div className="appraise-cutscene__bar-fill" />
+            </div>
+          </div>
         )}
 
         {/* AF1 Emergency Alert Modal */}
@@ -1012,25 +1280,6 @@ export default function App() {
             onRankBonusLoaded={setRankBonusPct}
             onOpenUpgrade={handleOpenUpgrade}
             onClose={() => setShowLeaderboard(false)}
-          />
-        )}
-
-        {/* Avatar Wardrobe Modal */}
-        {showAvatarModal && profile && (
-          <AvatarModal
-            lang={lang}
-            gender={previewGender}
-            avatarConfig={previewAvatar}
-            onPreviewChange={(nextGender, nextConfig) => {
-              setPreviewGender(nextGender);
-              setPreviewAvatar(nextConfig);
-            }}
-            onSave={handleSaveAvatar}
-            onCancel={() => {
-              setPreviewGender(profile.gender);
-              setPreviewAvatar(profile.avatarConfig);
-              setShowAvatarModal(false);
-            }}
           />
         )}
 

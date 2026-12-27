@@ -114,6 +114,18 @@ export interface I18nStrings {
     replaceNewBtn: string;
     currentRankedLabel: string;
     newStoolLabel: string;
+    sellAppraisedBtn: string;
+    sellAppraisedHint: string;
+    soldToast: string;
+  };
+  cutscene: {
+    poopBadge: string;
+    poopTitle: string;
+    poopSub: string;
+    poopReady: string;
+    appraiseBadge: string;
+    appraiseTitle: string;
+    appraiseSub: string;
   };
   leaderboard: {
     title: string;
@@ -130,10 +142,23 @@ export interface I18nStrings {
   };
   avatar: {
     title: string;
+    tabTop: string;
+    tabBottom: string;
+    tabAcc: string;
+    tabShoe: string;
     tabOutfit: string;
     tabGear: string;
     tabLook: string;
     randomizeBtn: string;
+    backBtn: string;
+    buyAndWear: string;
+    ownedBadge: string;
+    equippedBadge: string;
+    freeBadge: string;
+    lockedCount: string;
+    revertTryOn: string;
+    dragToRotate: string;
+    notEnoughMoney: string;
     genderLabel: string;
     male: string;
     female: string;
@@ -337,6 +362,18 @@ export const I18N: Record<Language, I18nStrings> = {
       replaceNewBtn: 'Replace with New',
       currentRankedLabel: 'Current Throne',
       newStoolLabel: 'New Contender',
+      sellAppraisedBtn: 'Sell to Appraiser',
+      sellAppraisedHint: 'Not keeping or ranking it? Cash out at -30% of original flush value.',
+      soldToast: 'Sold to the Appraiser!',
+    },
+    cutscene: {
+      poopBadge: 'LOCK IN • 6 SECONDS',
+      poopTitle: 'POOPING TIME!',
+      poopSub: 'Steady the force in the green zone — get ready!',
+      poopReady: 'GO! GO! GO!',
+      appraiseBadge: 'VIP INSPECTION',
+      appraiseTitle: 'THE POO APPRAISER',
+      appraiseSub: 'Adjusting monocle & inspecting your specimen...',
     },
     leaderboard: {
       title: 'Community Throne (All-Time)',
@@ -353,10 +390,23 @@ export const I18N: Record<Language, I18nStrings> = {
     },
     avatar: {
       title: 'Chibi Wardrobe',
+      tabTop: 'Tops',
+      tabBottom: 'Bottoms',
+      tabAcc: 'Head',
+      tabShoe: 'Shoes',
       tabOutfit: 'Outfit',
       tabGear: 'Gear',
       tabLook: 'Look',
       randomizeBtn: 'Random',
+      backBtn: 'Back',
+      buyAndWear: 'Buy & Wear',
+      ownedBadge: 'Owned',
+      equippedBadge: 'Worn',
+      freeBadge: 'Free',
+      lockedCount: 'new items',
+      revertTryOn: 'Revert',
+      dragToRotate: 'Drag to spin 360°',
+      notEnoughMoney: 'Not enough RM — sell or flush a stool first!',
       genderLabel: 'Gender',
       male: 'Male',
       female: 'Female',
@@ -558,6 +608,18 @@ export const I18N: Record<Language, I18nStrings> = {
       replaceNewBtn: '换成新的',
       currentRankedLabel: '目前上榜',
       newStoolLabel: '今日新品',
+      sellAppraisedBtn: '卖给鉴定师',
+      sellAppraisedHint: '不收藏也不上榜？可按原价 -30% 折价卖给鉴定师换 RM。',
+      soldToast: '已卖给鉴定师！',
+    },
+    cutscene: {
+      poopBadge: '全神贯注 • 6秒冲刺',
+      poopTitle: '狂暴时间!',
+      poopSub: '深呼吸！准备把力度稳在绿色最佳区！',
+      poopReady: '准备开拉！',
+      appraiseBadge: '尊贵鉴定仪式',
+      appraiseTitle: '大便鉴定师登场！',
+      appraiseSub: '正在擦亮单片眼镜，仔细端详你的杰作…',
     },
     leaderboard: {
       title: '全马便神榜（总榜）',
@@ -574,10 +636,23 @@ export const I18N: Record<Language, I18nStrings> = {
     },
     avatar: {
       title: '潮玩换装间',
+      tabTop: '上衣',
+      tabBottom: '下装',
+      tabAcc: '头饰',
+      tabShoe: '鞋子',
       tabOutfit: '衣服',
       tabGear: '配饰',
       tabLook: '形象',
       randomizeBtn: '随机',
+      backBtn: '返回',
+      buyAndWear: '购买并穿戴',
+      ownedBadge: '已拥有',
+      equippedBadge: '已穿戴',
+      freeBadge: '免费',
+      lockedCount: '件未购',
+      revertTryOn: '还原试穿',
+      dragToRotate: '左右拖动 360° 旋转',
+      notEnoughMoney: 'RM 不够啦，先冲掉或卖掉便便赚钱！',
       genderLabel: '性别',
       male: '男',
       female: '女',

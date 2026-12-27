@@ -7,7 +7,7 @@ import { createEnvironment, type EnvironmentHandle } from './createEnvironment';
 import { createStool, type StoolHandle } from './createStool';
 import { disposeObject3D } from './materials';
 
-export type SceneMode = 'auth' | 'street' | 'shop' | 'toilet' | 'reveal' | 'appraise';
+export type SceneMode = 'auth' | 'street' | 'shop' | 'wardrobe' | 'toilet' | 'reveal' | 'appraise';
 
 export interface StageSceneProps {
   mode: SceneMode;
@@ -15,6 +15,9 @@ export interface StageSceneProps {
   gender: Gender;
   avatarConfig: AvatarConfig;
   activeShopId?: ShopId | null;
+  transitionDir?: -1 | 1;
+  wardrobeYaw?: number;
+  introCutscene?: 'toilet' | 'appraise' | null;
   stoolEval?: StoolEvaluation | null;
   strainIntensity?: number;
   hemorrhoidFlash?: boolean;
@@ -23,14 +26,14 @@ export interface StageSceneProps {
 interface CameraPreset {
   pos: [number, number, number];
   look: [number, number, number];
-  /** Slight extra pull-back factor applied on narrow mobile portrait screens. */
   portraitPullback: number;
 }
 
 const CAMERA_PRESETS: Record<SceneMode, CameraPreset> = {
-  auth: { pos: [0.45, 2.35, 6.7], look: [0, 1.88, -0.4], portraitPullback: 1.38 },
-  street: { pos: [0.05, 2.25, 6.8], look: [0.0, 1.55, -0.75], portraitPullback: 1.52 },
-  shop: { pos: [-0.15, 2.05, 5.8], look: [0.05, 1.72, -0.85], portraitPullback: 1.48 },
+  auth: { pos: [0.35, 2.35, 8.2], look: [0, 1.85, -0.7], portraitPullback: 1.48 },
+  street: { pos: [0.0, 2.3, 9.2], look: [0.0, 1.75, -1.0], portraitPullback: 1.55 },
+  shop: { pos: [0.0, 2.25, 9.0], look: [0.0, 1.72, -1.0], portraitPullback: 1.55 },
+  wardrobe: { pos: [0.0, 1.24, 3.25], look: [0.0, 0.92, 0.0], portraitPullback: 1.12 },
   toilet: { pos: [0.75, 1.85, 3.65], look: [0.0, 0.98, -0.25], portraitPullback: 1.25 },
   reveal: { pos: [0.25, 1.95, 3.85], look: [0.0, 1.0, 0.0], portraitPullback: 1.22 },
   appraise: { pos: [0.45, 2.1, 5.45], look: [0.32, 1.32, 0.05], portraitPullback: 1.38 },
@@ -38,6 +41,7 @@ const CAMERA_PRESETS: Record<SceneMode, CameraPreset> = {
 
 const BG_DAY_STREET = new THREE.Color('#BFE2F7');
 const BG_NIGHT_STREET = new THREE.Color('#1B1145');
+const BG_WARDROBE = new THREE.Color('#F2ECFF');
 const BG_TOILET_DAY = new THREE.Color('#D3EAE2');
 const BG_TOILET_NIGHT = new THREE.Color('#1C1A3A');
 const BG_REVEAL = new THREE.Color('#F3E5D0');
@@ -51,12 +55,27 @@ const LIGHT_NIGHT_GROUND = new THREE.Color('#24163D');
 const KEY_DAY_COLOR = new THREE.Color('#FFF4DF');
 const KEY_NIGHT_COLOR = new THREE.Color('#B7ABFA');
 
+const FOV_DEG = 46;
+const FOV_RAD = (FOV_DEG * Math.PI) / 180;
+const WALK_DURATION = 0.78;
+const ZOOM_DURATION = 0.78;
+
+function computeStreetZ(aspect: number): number {
+  const requiredHalfSpan = 3.55;
+  const facadeZ = -1.2;
+  const distForWidth = requiredHalfSpan / (Math.tan(FOV_RAD / 2) * Math.max(aspect, 0.38));
+  return Math.max(9.4, Math.min(17.5, facadeZ + distForWidth));
+}
+
 export function StageCanvas({
   mode,
   isNight,
   gender,
   avatarConfig,
   activeShopId,
+  transitionDir = 1,
+  wardrobeYaw = 0,
+  introCutscene = null,
   stoolEval,
   strainIntensity = 0,
   hemorrhoidFlash = false,
@@ -64,27 +83,30 @@ export function StageCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState(false);
 
-  // Live prop refs consumed inside the requestAnimationFrame loop without re-creating WebGL.
   const modeRef = useRef<SceneMode>(mode);
   const nightRef = useRef<boolean>(isNight);
   const shopRef = useRef<ShopId | null>(activeShopId ?? null);
+  const dirRef = useRef<-1 | 1>(transitionDir);
+  const yawRef = useRef<number>(wardrobeYaw);
+  const cutsceneRef = useRef<'toilet' | 'appraise' | null>(introCutscene);
   const strainRef = useRef<number>(strainIntensity);
   const hemorrhoidRef = useRef<boolean>(hemorrhoidFlash);
 
   modeRef.current = mode;
   nightRef.current = isNight;
   shopRef.current = activeShopId ?? null;
+  dirRef.current = transitionDir;
+  yawRef.current = wardrobeYaw;
+  cutsceneRef.current = introCutscene;
   strainRef.current = strainIntensity;
   hemorrhoidRef.current = hemorrhoidFlash;
 
-  // Imperative handles so targeted prop effects can swap assets cleanly.
   const sceneRef = useRef<THREE.Scene | null>(null);
   const envRef = useRef<EnvironmentHandle | null>(null);
   const avatarRef = useRef<AvatarHandle | null>(null);
   const appraiserRef = useRef<AppraiserHandle | null>(null);
   const stoolRef = useRef<StoolHandle | null>(null);
 
-  // Mount Three.js renderer, lighting rig, environment, and appraiser once.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -117,26 +139,30 @@ export function StageCanvas({
 
     const scene = new THREE.Scene();
     scene.background = BG_DAY_STREET.clone();
-    scene.fog = new THREE.Fog(BG_DAY_STREET.getHex(), 11, 28);
+    scene.fog = new THREE.Fog(BG_DAY_STREET.getHex(), 18, 44);
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(FOV_DEG, width / height, 0.1, 85);
     const initPreset = CAMERA_PRESETS[modeRef.current];
-    camera.position.set(...initPreset.pos);
+    const initAspect = width / height;
+    const initZ =
+      modeRef.current === 'street' || modeRef.current === 'shop'
+        ? computeStreetZ(initAspect)
+        : initPreset.pos[2];
+    camera.position.set(initPreset.pos[0], initPreset.pos[1], initZ);
     const currentLook = new THREE.Vector3(...initPreset.look);
     camera.lookAt(currentLook);
 
-    // Three-point tactile vinyl-toy lighting rig.
     const hemiLight = new THREE.HemisphereLight(LIGHT_DAY_SKY, LIGHT_DAY_GROUND, 0.96);
     scene.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(KEY_DAY_COLOR, 1.38);
-    keyLight.position.set(4.5, 7.2, 5.2);
+    keyLight.position.set(4.5, 7.6, 5.8);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 22;
-    const d = 5.5;
+    keyLight.shadow.camera.far = 28;
+    const d = 7.2;
     keyLight.shadow.camera.left = -d;
     keyLight.shadow.camera.right = d;
     keyLight.shadow.camera.top = d;
@@ -148,12 +174,12 @@ export function StageCanvas({
     rimLight.position.set(-4.2, 3.8, -3.5);
     scene.add(rimLight);
 
-    const warmAccent = new THREE.PointLight('#FFD78F', 0.35, 10, 1.5);
+    const warmAccent = new THREE.PointLight('#FFD78F', 0.35, 14, 1.4);
     warmAccent.position.set(0, 2.7, 1.2);
     scene.add(warmAccent);
 
-    // Modular diorama environment & Poo Appraiser NPC.
     const env = createEnvironment();
+    env.setShop(shopRef.current);
     env.setMode(modeRef.current);
     env.setNight(nightRef.current);
     scene.add(env.group);
@@ -166,7 +192,6 @@ export function StageCanvas({
     scene.add(appraiser.group);
     appraiserRef.current = appraiser;
 
-    // ResizeObserver keeps canvas crisp across mobile/desktop resizes.
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.max(entry.contentRect.width, 1);
@@ -178,14 +203,16 @@ export function StageCanvas({
     });
     resizeObserver.observe(container);
 
-    // Animation loop.
     let rafId = 0;
     let lastTime = performance.now();
     let elapsed = 0;
     let prevMode: SceneMode = modeRef.current;
     let prevShop: ShopId | null = shopRef.current;
-    let walkAnimTimer = 0;
+    let prevCutscene: 'toilet' | 'appraise' | null = cutsceneRef.current;
+    let walkAnimTimer = WALK_DURATION;
+    let zoomAnimTimer = ZOOM_DURATION;
     let revealAnimTimer = 0;
+    let cutsceneTimer = 0;
 
     const targetPos = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
@@ -202,43 +229,80 @@ export function StageCanvas({
 
       const curMode = modeRef.current;
       const curNight = nightRef.current;
-      const lerpAlpha = 1 - Math.exp(-5.5 * dt);
-
-      // Playful walk-in arrival hop when heading from Home ('street') or switching shops.
       const curShop = shopRef.current;
-      if (curMode === 'shop' && (prevMode !== 'shop' || curShop !== prevShop)) {
-        walkAnimTimer = 0.42;
+      const curCutscene = cutsceneRef.current;
+      const lerpAlpha = 1 - Math.exp(-6.2 * dt);
+
+      // Walk-in + zoom-in whenever switching scenes across Home & the 6 shops
+      const isExploreMode = curMode === 'street' || curMode === 'shop';
+      const switchedFromNonExplore =
+        isExploreMode && prevMode !== 'street' && prevMode !== 'shop';
+      if (isExploreMode && (prevMode !== curMode || prevShop !== curShop)) {
+        walkAnimTimer = WALK_DURATION;
+        zoomAnimTimer = ZOOM_DURATION;
       }
       if (curMode === 'reveal' && prevMode !== 'reveal') {
         revealAnimTimer = 1.6;
       }
+      if (curCutscene && curCutscene !== prevCutscene) {
+        cutsceneTimer = 1.5;
+      }
+
       prevMode = curMode;
       prevShop = curShop;
+      prevCutscene = curCutscene;
       walkAnimTimer = Math.max(0, walkAnimTimer - dt);
+      zoomAnimTimer = Math.max(0, zoomAnimTimer - dt);
       revealAnimTimer = Math.max(0, revealAnimTimer - dt);
+      cutsceneTimer = Math.max(0, cutsceneTimer - dt);
 
-      // Update environment visibility & subtle cloud drift.
       env.update(elapsed);
 
-      // Smooth camera transition with tall-portrait aspect pullback for modern phones (9:16..20:9).
+      // Aspect-aware full-shop camera framing (guarantees ±3.0m facade fits on narrow phones & desktop)
       const preset = CAMERA_PRESETS[curMode];
-      const aspect = camera.aspect || 1;
-      const pull =
-        aspect < 0.78
-          ? preset.portraitPullback * Math.min(1.22, Math.max(1, 0.56 / Math.max(aspect, 0.42)))
-          : 1;
+      const aspect = Math.max(camera.aspect || 1, 0.38);
+
+      let desiredZ = preset.pos[2];
+      if (curMode === 'street' || curMode === 'shop') {
+        desiredZ = computeStreetZ(aspect);
+      } else if (aspect < 0.78) {
+        const pull =
+          preset.portraitPullback * Math.min(1.22, Math.max(1, 0.56 / Math.max(aspect, 0.42)));
+        desiredZ = preset.pos[2] * pull;
+      }
+
+      // Smooth zoom-in arrival on scene switch
+      const zoomEase =
+        isExploreMode && zoomAnimTimer > 0
+          ? Math.pow(zoomAnimTimer / ZOOM_DURATION, 2.2) * 2.6
+          : 0;
+
       const revealP =
         curMode === 'reveal' && revealAnimTimer > 0 ? 1 - revealAnimTimer / 1.6 : 1;
       const revealCamPull = curMode === 'reveal' && revealAnimTimer > 0 ? (1 - revealP) * 0.85 : 0;
-      targetPos.set(preset.pos[0], preset.pos[1], preset.pos[2] * pull + revealCamPull);
+
+      const cutPull =
+        curCutscene && cutsceneTimer > 0
+          ? Math.pow(cutsceneTimer / 1.5, 1.8) * (curCutscene === 'appraise' ? 2.2 : 1.6)
+          : 0;
+
+      targetPos.set(preset.pos[0], preset.pos[1], desiredZ + zoomEase + revealCamPull + cutPull);
       targetLook.set(...preset.look);
 
-      camera.position.lerp(targetPos, lerpAlpha);
+      const posLerp = switchedFromNonExplore
+        ? 1 - Math.exp(-12 * dt)
+        : lerpAlpha;
+      camera.position.lerp(targetPos, posLerp);
       currentLook.lerp(targetLook, lerpAlpha);
       camera.lookAt(currentLook);
 
-      // Smooth sky, fog, & lighting interpolation.
-      if (curMode === 'reveal') {
+      // Sky, fog & lighting interpolation
+      if (curMode === 'wardrobe') {
+        targetBg.copy(BG_WARDROBE);
+        targetSky.set('#FFFFFF');
+        targetGround.set('#E2D5FA');
+        targetKeyColor.set('#FFF8EE');
+      } else if (curMode === 'reveal') {
         targetBg.copy(BG_REVEAL);
         targetSky.set('#FFF5E6');
         targetGround.set('#D2B48C');
@@ -269,61 +333,83 @@ export function StageCanvas({
 
       hemiLight.color.lerp(targetSky, lerpAlpha);
       hemiLight.groundColor.lerp(targetGround, lerpAlpha);
-      const targetHemiInt = curMode === 'appraise' ? 0.72 : curNight ? 0.56 : 0.96;
+      const targetHemiInt =
+        curMode === 'wardrobe' ? 1.1 : curMode === 'appraise' ? 0.72 : curNight ? 0.58 : 0.96;
       hemiLight.intensity += (targetHemiInt - hemiLight.intensity) * lerpAlpha;
 
       keyLight.color.lerp(targetKeyColor, lerpAlpha);
-      const targetKeyInt = curMode === 'appraise' ? 1.5 : curNight ? 0.62 : 1.38;
+      const targetKeyInt =
+        curMode === 'wardrobe' ? 1.25 : curMode === 'appraise' ? 1.5 : curNight ? 0.62 : 1.38;
       keyLight.intensity += (targetKeyInt - keyLight.intensity) * lerpAlpha;
 
       const targetAccent =
-        curMode === 'appraise'
-          ? 2.1
-          : curMode === 'reveal'
-          ? 1.45
-          : curMode === 'toilet'
-          ? 1.35
-          : curNight
-          ? 1.9
-          : 0.35;
+        curMode === 'wardrobe'
+          ? 0.95
+          : curMode === 'appraise'
+            ? 2.1
+            : curMode === 'reveal'
+              ? 1.45
+              : curMode === 'toilet'
+                ? 1.35
+                : curNight
+                  ? 2.1
+                  : 0.4;
       const revealFlare =
         curMode === 'reveal' && revealAnimTimer > 0 ? (1 - revealP) * 1.4 : 0;
       warmAccent.intensity += (targetAccent + revealFlare - warmAccent.intensity) * lerpAlpha;
       if (curMode === 'street' || curMode === 'auth' || curMode === 'shop') {
-        warmAccent.position.set(0, 2.2, 0.25);
+        warmAccent.position.set(0, 2.35, 0.35);
+      } else if (curMode === 'wardrobe') {
+        warmAccent.position.set(1.2, 2.4, 2.0);
       } else if (curMode === 'toilet') {
         warmAccent.position.set(0, 2.85, 0.15);
       } else {
         warmAccent.position.set(0.3, 2.9, 1.4);
       }
 
-      // Position & animate characters/stool based on active SceneMode.
+      // Avatar positioning, walk-in stride animation, & wardrobe 360° turntable
       const av = avatarRef.current;
       if (av) {
         const showAvatar =
-          curMode === 'auth' || curMode === 'street' || curMode === 'shop' || curMode === 'toilet';
+          curMode === 'auth' ||
+          curMode === 'street' ||
+          curMode === 'shop' ||
+          curMode === 'wardrobe' ||
+          curMode === 'toilet';
         av.group.visible = showAvatar;
         if (showAvatar) {
+          let walkSpeed = 0;
           if (curMode === 'toilet') {
             av.group.position.set(0, 0.24, -0.18);
             av.group.rotation.y = 0.12;
-          } else if (curMode === 'shop') {
-            const walkProgress = walkAnimTimer > 0 ? 1 - walkAnimTimer / 0.45 : 1;
-            const slideX = -2.2 + 1.65 * (1 - Math.pow(1 - walkProgress, 3));
-            const hopY = walkAnimTimer > 0 ? Math.abs(Math.sin(walkProgress * Math.PI * 3)) * 0.14 : 0;
-            av.group.position.set(slideX, hopY, 0.95);
-            av.group.rotation.y = walkAnimTimer > 0 ? 0.9 : 0.34;
-          } else if (curMode === 'auth') {
+          } else if (curMode === 'wardrobe') {
+            av.group.position.set(0, 0.04, 0);
+            const targetYaw = yawRef.current + Math.sin(elapsed * 0.9) * 0.06;
+            av.group.rotation.y += (targetYaw - av.group.rotation.y) * lerpAlpha;
+          } else if (curMode === 'shop' || curMode === 'street') {
+            const restX = curMode === 'shop' ? -0.55 : -0.42;
+            const startX = dirRef.current >= 0 ? -2.95 : 2.95;
+            const p = walkAnimTimer > 0 ? 1 - walkAnimTimer / WALK_DURATION : 1;
+            const eased = 1 - Math.pow(1 - p, 3);
+            const curX = startX + (restX - startX) * eased;
+            av.group.position.set(curX, 0, curMode === 'shop' ? 1.02 : 1.15);
+            const travelYaw = dirRef.current >= 0 ? 1.15 : -1.15;
+            const restYaw = 0.22;
+            av.group.rotation.y =
+              walkAnimTimer > 0
+                ? travelYaw + (restYaw - travelYaw) * Math.pow(p, 2.2)
+                : restYaw;
+            walkSpeed = walkAnimTimer > 0 ? Math.sin(Math.min(1, p * 1.1) * Math.PI) : 0;
+          } else {
+            // 'auth'
             av.group.position.set(-0.35, 0, 1.35);
             av.group.rotation.y = 0.22;
-          } else {
-            av.group.position.set(-0.48, 0, 1.25);
-            av.group.rotation.y = 0.26;
           }
           av.update(elapsed, {
             seated: curMode === 'toilet',
             strainIntensity: strainRef.current,
             hemorrhoidFlash: hemorrhoidRef.current,
+            walkSpeed,
           });
         }
       }
@@ -341,7 +427,6 @@ export function StageCanvas({
         st.group.visible = curMode === 'reveal' || curMode === 'appraise';
         if (st.group.visible) {
           if (curMode === 'reveal' && revealAnimTimer > 0) {
-            // easeOutBack pop-in + pedestal drop bounce + 360° turntable showcase spin.
             const c1 = 1.70158;
             const c3 = c1 + 1;
             const easeBack = 1 + c3 * Math.pow(revealP - 1, 3) + c1 * Math.pow(revealP - 1, 2);
@@ -396,22 +481,18 @@ export function StageCanvas({
     };
   }, []);
 
-  // Update diorama visibility when mode changes.
   useEffect(() => {
     envRef.current?.setMode(mode);
   }, [mode]);
 
-  // Update Day/Night environment emissive & sky states.
   useEffect(() => {
     envRef.current?.setNight(isNight);
   }, [isNight]);
 
-  // Update dynamic shophouse signboard texture cleanly when activeShopId changes.
   useEffect(() => {
     envRef.current?.setShop(activeShopId);
   }, [activeShopId]);
 
-  // Rebuild avatar cleanly when gender or visual customization changes.
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -427,6 +508,7 @@ export function StageCanvas({
       modeRef.current === 'auth' ||
       modeRef.current === 'street' ||
       modeRef.current === 'shop' ||
+      modeRef.current === 'wardrobe' ||
       modeRef.current === 'toilet';
     scene.add(nextAvatar.group);
     avatarRef.current = nextAvatar;
@@ -444,7 +526,6 @@ export function StageCanvas({
     avatarConfig.shoeColor,
   ]);
 
-  // Rebuild 3D Bristol stool cleanly whenever visual stool evaluation attributes change.
   const stoolBristol = stoolEval?.bristolType ?? null;
   const stoolColor = stoolEval?.colorVariant ?? null;
   const stoolSteam = stoolEval?.hasSteam ?? false;

@@ -49,7 +49,7 @@ interface ShopStreetPanelProps {
   activeShopId: ShopId | null;
   consumedFoods: ConsumedFood[];
   buying: boolean;
-  onSelectShop: (shopId: ShopId | null) => void;
+  onSelectShop: (shopId: ShopId | null, dir?: -1 | 1) => void;
   onBuyFood: (food: FoodItem, statusId: FoodStatusId | null, pricePaid: number) => void;
   onGoToilet: () => void;
 }
@@ -126,12 +126,12 @@ export function ShopStreetPanel({
 
   const goPrev = () => {
     const prevIdx = (currentIndex - 1 + STREET_STOPS.length) % STREET_STOPS.length;
-    onSelectShop(STREET_STOPS[prevIdx]);
+    onSelectShop(STREET_STOPS[prevIdx], -1);
   };
 
   const goNext = () => {
     const nextIdx = (currentIndex + 1) % STREET_STOPS.length;
-    onSelectShop(STREET_STOPS[nextIdx]);
+    onSelectShop(STREET_STOPS[nextIdx], 1);
   };
 
   const finishSwipeOrTap = (endX: number, endY: number) => {
@@ -352,7 +352,7 @@ export function ShopStreetPanel({
                   style={
                     isActive && meta ? { backgroundColor: meta.accentColor } : undefined
                   }
-                  onClick={() => onSelectShop(stop)}
+                  onClick={() => onSelectShop(stop, idx >= currentIndex ? 1 : -1)}
                 />
               );
             })}
@@ -623,7 +623,7 @@ export function ShopStreetPanel({
             if (e.target === e.currentTarget) setCongeeOpen(false);
           }}
         >
-          <div className="menu-drawer" style={{ maxHeight: '48dvh' }}>
+          <div className="menu-drawer menu-drawer--compact">
             <div className="sheet-grab-bar" aria-hidden="true">
               <span className="sheet-grab-pill" />
             </div>

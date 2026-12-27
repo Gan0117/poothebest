@@ -16,9 +16,17 @@ import {
   STOOL_ARCHETYPES,
   STOOL_CRITIQUES,
 } from '../../data/stoolStatuses';
+import {
+  DEFAULT_OWNED_COSMETICS,
+  getTotalCosmeticCost,
+  getUnownedCosmeticsForConfig,
+  normalizeOwnedCosmetics,
+  WARDROBE_CATALOG,
+} from '../../data/wardrobeCatalog';
 import type { BristolType, ConsumedFood, MinigameResult, StoolArchetypeId, StoolColorVariant } from '../../types/game';
 import {
   AF1_MAX_FULLNESS,
+  APPRAISER_BUYBACK_RATIO,
   BAG_SLOT_COST_RM,
   BASE_APPRAISAL_FEE,
   BASE_MAX_FULLNESS,
@@ -28,6 +36,7 @@ import {
   canGoToToilet,
   checkAf1Triggered,
   checkAf2LowFiber,
+  computeSellAppraisedEarnings,
   computeFlushEarnings,
   computeStoolMetrics,
   evaluateDailyStool,
@@ -567,5 +576,62 @@ describe('stool status archetypes & appraiser critiques', () => {
     expect(s5).toBeLessThan(s3);
 
     expect(computeFlushEarnings(4, 85, 0, null, 5)).toBe(computeFlushEarnings(4, 85, 0, null, 0));
+  });
+
+  it('computes appraiser buyback at -30% (70%) and validates wardrobe catalog helpers', () => {
+    expect(APPRAISER_BUYBACK_RATIO).toBe(0.7);
+    expect(computeSellAppraisedEarnings(20)).toBe(14);
+    expect(computeSellAppraisedEarnings(15.55)).toBe(10.89);
+    expect(computeSellAppraisedEarnings(0)).toBe(0);
+    expect(computeSellAppraisedEarnings(-5)).toBe(0);
+
+    // 25 unique catalog items (6 tops, 4 bottoms, 8 acc, 4 gear, 3 shoes)
+    expect(WARDROBE_CATALOG.length).toBe(25);
+    expect(new Set(WARDROBE_CATALOG.map((i) => i.id)).size).toBe(25);
+
+    // Grandfathers currently equipped legacy items into owned list
+    const owned = normalizeOwnedCosmetics(
+      undefined,
+      {
+        hairStyle: 'short',
+        hairColor: '#2B1B12',
+        topStyle: 'batik',
+        topColor: '#00B894',
+        bottomStyle: 'sarong',
+        bottomColor: '#3A4F7A',
+        accessory: 'songkok',
+        gear: 'none',
+        shoeStyle: 'sandals',
+        shoeColor: '#3A2416',
+      },
+      'male',
+    );
+    expect(owned).toContain('top:batik');
+    expect(owned).toContain('bottom:sarong');
+    expect(owned).toContain('acc:songkok');
+    expect(owned).toContain('shoe:sandals');
+    for (const defId of DEFAULT_OWNED_COSMETICS) {
+      expect(owned).toContain(defId);
+    }
+
+    // Detects unowned items & computes exact RM total
+    const unowned = getUnownedCosmeticsForConfig(
+      {
+        hairStyle: 'short',
+        hairColor: '#2B1B12',
+        topStyle: 'hoodie',
+        topColor: '#00B894',
+        bottomStyle: 'shorts',
+        bottomColor: '#3A4F7A',
+        accessory: 'cap',
+        gear: 'scarf',
+        shoeStyle: 'sneakers',
+        shoeColor: '#3A2416',
+      },
+      'male',
+      DEFAULT_OWNED_COSMETICS,
+    );
+    expect(unowned.map((i) => i.id).sort()).toEqual(['acc:cap', 'gear:scarf', 'top:hoodie']);
+    expect(getTotalCosmeticCost(unowned)).toBe(18 + 10 + 15);
   });
 });

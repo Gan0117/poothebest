@@ -179,6 +179,7 @@ export interface PlayerProfile {
   dailyMeals: ConsumedFood[];
   poorStoolStreak: number;
   bagCapacity: number;
+  ownedCosmetics: string[];
   onboardingCompleted: boolean;
   debuffAf1MaxFullness: boolean;
   debuffAf2Constipation: boolean;
@@ -211,7 +212,7 @@ export interface StoolRecord {
   mealsSummary: ConsumedFood[];
   af1Triggered: boolean;
   af2Triggered: boolean;
-  actionTaken: 'flushed' | 'appraised' | 'stored';
+  actionTaken: 'flushed' | 'appraised' | 'stored' | 'sold';
   inBag: boolean;
   flushEarnings: number;
   appraisalFee: number;
