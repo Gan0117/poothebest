@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Coins, Flame, Soup } from 'lucide-react';
 import {
   FOOD_STATUSES,
@@ -50,6 +50,15 @@ export function ShopStreetPanel({
 }: ShopStreetPanelProps) {
   const t = I18N[lang];
   const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
+  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!selectedFoodId || selectedFoodId === FREE_PLAIN_CONGEE.id) return;
+    const node = itemRefs.current[selectedFoodId];
+    if (node) {
+      node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [selectedFoodId]);
 
   const activeShop = activeShopId ? SHOPS.find((s) => s.id === activeShopId) ?? null : null;
 
@@ -425,10 +434,6 @@ export function ShopStreetPanel({
             </span>
           </div>
 
-          {selectedEntry &&
-            selectedEntry.food.id !== FREE_PLAIN_CONGEE.id &&
-            renderFoodDetail(selectedEntry.food, selectedEntry.statusId)}
-
           <div className="stack-xs">
             {shopMenu.map(({ food, statusId }) => {
               const status = statusId ? FOOD_STATUSES[statusId] : null;
@@ -438,62 +443,72 @@ export function ShopStreetPanel({
               const unaffordable = money < price;
 
               return (
-                <button
+                <div
                   key={food.id}
-                  type="button"
-                  className={`food-row ${isSelected ? 'food-row--selected' : ''}`}
-                  style={{ opacity: unaffordable ? 0.62 : 1 }}
-                  onClick={() => setSelectedFoodId(isSelected ? null : food.id)}
+                  className="stack-xs"
+                  ref={(el) => {
+                    itemRefs.current[food.id] = el;
+                  }}
                 >
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>
-                      <strong className="font-display" style={{ fontSize: '0.9rem' }}>
-                        {lang === 'zh' ? food.nameZh : food.nameEn}
-                      </strong>
-                      {status && (
-                        <span
-                          className="pill"
-                          style={{
-                            background: status.badgeColor,
-                            color: '#fff',
-                            borderColor: 'transparent',
-                            fontSize: '0.62rem',
-                            padding: '1.5px 7px',
-                          }}
-                        >
-                          {lang === 'zh' ? status.labelZh : status.labelEn}
-                        </span>
-                      )}
+                  <button
+                    type="button"
+                    className={`food-row ${isSelected ? 'food-row--selected' : ''}`}
+                    style={{ opacity: unaffordable ? 0.62 : 1 }}
+                    aria-expanded={isSelected}
+                    onClick={() => setSelectedFoodId(isSelected ? null : food.id)}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>
+                        <strong className="font-display" style={{ fontSize: '0.9rem' }}>
+                          {lang === 'zh' ? food.nameZh : food.nameEn}
+                        </strong>
+                        {status && (
+                          <span
+                            className="pill"
+                            style={{
+                              background: status.badgeColor,
+                              color: '#fff',
+                              borderColor: 'transparent',
+                              fontSize: '0.62rem',
+                              padding: '1.5px 7px',
+                            }}
+                          >
+                            {lang === 'zh' ? status.labelZh : status.labelEn}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.73rem',
+                          color: 'var(--ink-soft)',
+                          marginTop: 2,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {lang === 'zh' ? food.ingredientsZh : food.ingredientsEn}
+                      </div>
                     </div>
-                    <div
-                      style={{
-                        fontSize: '0.73rem',
-                        color: 'var(--ink-soft)',
-                        marginTop: 2,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {lang === 'zh' ? food.ingredientsZh : food.ingredientsEn}
-                    </div>
-                  </div>
 
-                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div
-                      className="font-display tabular"
-                      style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--pandan-dark)' }}
-                    >
-                      RM {price.toFixed(2)}
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div
+                        className="font-display tabular"
+                        style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--pandan-dark)' }}
+                      >
+                        RM {price.toFixed(2)}
+                      </div>
+                      <div
+                        className="tabular"
+                        style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--ink-muted)' }}
+                      >
+                        +{fullnessGain} {lang === 'zh' ? '饱' : 'fill'}
+                      </div>
                     </div>
-                    <div
-                      className="tabular"
-                      style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--ink-muted)' }}
-                    >
-                      +{fullnessGain} {lang === 'zh' ? '饱' : 'fill'}
-                    </div>
-                  </div>
-                </button>
+                  </button>
+
+                  {isSelected && renderFoodDetail(food, statusId)}
+                </div>
               );
             })}
           </div>
