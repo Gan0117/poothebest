@@ -454,8 +454,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     nameZh: '硬邦邦羊粪球',
     tierEn: 'Poor',
     tierZh: '偏弱',
-    descEn: 'Separate stubborn lumps — severe constipation vibes.',
-    descZh: '一颗颗硬邦邦，明显严重便秘啦。',
+    descEn: 'Meteor-hard rabbit marbles that could crack bathroom tiles — hydration SOS!',
+    descZh: '堪比陨石硬度的珍珠弹珠，掉进马桶都能听见回声，快去灌水吧！',
   },
   2: {
     type: 2,
@@ -463,8 +463,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     nameZh: '凹凸硬香肠',
     tierEn: 'Suboptimal',
     tierZh: '一般',
-    descEn: 'Firm and knobby — needs more greens and water.',
-    descZh: '偏干硬凹凸不平，该多吃青菜多喝水咯。',
+    descEn: 'A chunky prehistoric fossil welded together by pure willpower and zero veg.',
+    descZh: '靠钢铁意志焊出来的史前凹凸化石，青菜估计只闻过味儿没吃进嘴！',
   },
   3: {
     type: 3,
@@ -472,8 +472,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     nameZh: '裂纹小香肠',
     tierEn: 'Good',
     tierZh: '良好',
-    descEn: 'Solid shape with light surface cracks — almost gold!',
-    descZh: '成形不错带点小裂纹，离黄金标准很近啦。',
+    descEn: 'A proud French baguette with dramatic desert cracks — practically knocking on greatness.',
+    descZh: '法棍面包般硬挺的外形自带龟裂纹，差一口水就封神啦！',
   },
   4: {
     type: 4,
@@ -481,8 +481,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     nameZh: '丝滑黄金香蕉',
     tierEn: 'Gold Standard',
     tierZh: '黄金巅峰',
-    descEn: 'Smooth, soft, effortless perfection. Chef’s kiss!',
-    descZh: '光滑柔软不费力，完美无瑕的艺术品！',
+    descEn: 'Silky soft-serve runway perfection — slides out like butter and deserves a glass museum case!',
+    descZh: '丝滑软糯宛如米其林冰淇淋拉花，出场自带柔光滤镜，简直想裱进博物馆！',
   },
   5: {
     type: 5,
@@ -490,8 +490,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     nameZh: '松软小团块',
     tierEn: 'Fair–Good',
     tierZh: '还不错',
-    descEn: 'Easy soft pieces with neat edges — slightly breezy.',
-    descZh: '松软边缘清晰，稍微偏快一点点。',
+    descEn: 'Polite fluffy mochi dumplings marching out slightly ahead of schedule.',
+    descZh: '软乎乎像排队报到的小麻薯，性格有点急但脾气还挺乖！',
   },
   6: {
     type: 6,
@@ -499,8 +499,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     nameZh: '蓬松泥巴糊',
     tierEn: 'Loose & Risky',
     tierZh: '偏稀不适',
-    descEn: 'Ragged fluffy mush — spicy, oily, or cheeky bargain hit hard.',
-    descZh: '松散糊状，不是太油太辣就是捡到临期刺激了。',
+    descEn: 'An avant-garde modern art splatter — oil, spice, or a wild bargain threw a party in your gut!',
+    descZh: '后现代抽象派泥石流现场，油辣与临期美食联手在肚子里开了个蹦迪局！',
   },
   7: {
     type: 7,
@@ -508,8 +508,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     nameZh: '奔腾瀑布汤',
     tierEn: 'Critical',
     tierZh: '危急',
-    descEn: 'Entirely liquid emergency. Drink water and hug congee!',
-    descZh: '完全水状暴击，快喝水喝清粥保命吧！',
+    descEn: 'Full monsoon flash-flood alert in the porcelain bowl — hug plain congee and pray!',
+    descZh: '马桶里瞬间爆发季候风大洪水！快抱紧清粥和电解质保命吧！',
   },
 };
 
@@ -518,22 +518,43 @@ export function getBristolInfo(type: BristolType): BristolInfo {
 }
 
 const BLIND_SHAPE_DESC: Record<BristolType, { en: string; zh: string }> = {
-  1: { en: 'scattered hard dry pebbles', zh: '零散干硬的小圆球' },
-  2: { en: 'a bumpy, knotted sausage log', zh: '凹凸结块的粗条状' },
-  3: { en: 'a firm log veined with fine cracks', zh: '表面带着细裂纹的成型长条' },
-  4: { en: 'a sleek, smooth, glistening coil', zh: '光滑圆润、线条流畅的卷曲长条' },
-  5: { en: 'a few soft, tidy little blobs', zh: '几团松软规整的小软块' },
-  6: { en: 'ragged, mushy fluffy clumps', zh: '边缘毛躁的松散糊团' },
-  7: { en: 'a splashy, rippling puddle', zh: '水汪汪铺开的一滩液体' },
+  1: {
+    en: 'cluster of meteor-hard boba marbles that probably clinked like bowling pins',
+    zh: '散落一盘、硬到像珍珠弹珠砸瓷砖还带回声的小圆球',
+  },
+  2: {
+    en: 'knobby, over-packed prehistoric dinosaur club sculpted through sheer stubbornness',
+    zh: '凹凸结块、宛如恐龙骨头化石般倔强成型的粗壮长条',
+  },
+  3: {
+    en: 'sturdy artisanal baguette etched with tiny desert-canyon cracks',
+    zh: '气质稳重、表面刻满细小龟裂纹的法棍造型长条',
+  },
+  4: {
+    en: 'velvet-smooth, glossy soft-serve coil glowing with dramatic main-character energy',
+    zh: '丝滑圆润、泛着温柔光泽，自带主角光环的流畅螺旋长条',
+  },
+  5: {
+    en: 'tidy little squad of soft, bouncy mochi dumplings hanging out together',
+    zh: '几团圆嘟嘟、软乎乎像刚出笼小麻薯一样排队集合的小软块',
+  },
+  6: {
+    en: 'wild avant-garde splatter of ragged, mushy foam-like clumps mid-explosion',
+    zh: '边缘炸毛、像抽象派画家情绪失控甩出来的一滩蓬松糊团',
+  },
+  7: {
+    en: 'turbulent monsoon flash-flood puddle rippling wildly across the porcelain bowl',
+    zh: '气势汹汹铺满整盘、还在微微起浪花的季候风大瀑布',
+  },
 };
 
 const BLIND_COLOR_ADJ: Record<StoolColorVariant, { en: string; zh: string }> = {
-  brown: { en: 'Warm cocoa-brown', zh: '暖可可棕色的' },
-  green: { en: 'Mossy leafy-green', zh: '苔绿菜叶色的' },
-  yellow: { en: 'Glossy buttery-yellow', zh: '泛着油亮黄光的' },
-  pale: { en: 'Muted pale-clay', zh: '偏淡发白的' },
-  red: { en: 'Fiery reddish', zh: '透着火辣泛红的' },
-  dark: { en: 'Deep espresso-dark', zh: '深沉乌黑的' },
+  brown: { en: 'A Milo-rich cocoa-brown', zh: '美禄可可般浓郁棕色的' },
+  green: { en: 'A mystical rainforest matcha-green', zh: '热带雨林抹茶般翠绿色的' },
+  yellow: { en: 'A suspiciously shiny butter-amber', zh: '泛着夸张炸物琥珀油光的' },
+  pale: { en: 'A weirdly ghostly pale-latte', zh: '诡异苍白得像忘了加咖啡的' },
+  red: { en: 'A blazing cili-padi volcanic-red', zh: '透着小辣椒火山般火红杀气的' },
+  dark: { en: 'A brooding midnight-espresso dark', zh: '深沉乌黑得宛如半夜浓缩咖啡的' },
 };
 
 /** Purely visual/sensory one-liner with zero Bristol numbers, tiers, or scores. */
@@ -546,15 +567,15 @@ export function getBlindRevealDescription(
   const shape = BLIND_SHAPE_DESC[bristolType];
   const color = BLIND_COLOR_ADJ[colorVariant];
   const fxEn = hasFlies
-    ? ' while tiny flies circle overhead.'
+    ? ' — tiny flies are already throwing a VIP rooftop rave overhead!'
     : hasSteam
-      ? ' with wisps of hot steam drifting up.'
-      : ' resting quietly on the plate.';
+      ? ' — dragon-breath steam is curling upward like fresh street wok smoke!'
+      : ' — sitting there silently, practically begging for a dramatic spotlight.';
   const fxZh = hasFlies
-    ? '，头顶还有小飞虫在打转。'
+    ? '——头顶一群小苍蝇已经自觉开起 VIP 电音派对！'
     : hasSteam
-      ? '，热腾腾冒着辣气白烟。'
-      : '，安安静静地摆在盘子上。';
+      ? '——还冒着滚烫白烟，活像刚出大排档铁锅的爆辣灵魂！'
+      : '——安安静静稳坐瓷盘中央，气场强到仿佛在等聚光灯！';
 
   return {
     en: `${color.en} ${shape.en}${fxEn}`,
@@ -566,38 +587,38 @@ const COLOR_PREFIX: Record<StoolColorVariant, { en: string; zh: string; noteEn: 
   brown: {
     en: 'Classic Cocoa',
     zh: '经典可可',
-    noteEn: 'A dignified chestnut hue that whispers healthy balance.',
-    noteZh: '端庄沉稳的栗棕色，透着健康均衡的气质。',
+    noteEn: 'A museum-grade chestnut finish — dignified, balanced, and shockingly respectable.',
+    noteZh: '博物馆典藏般的端庄栗棕色，体面得让我都想鼓掌起立！',
   },
   green: {
     en: 'Jade Matcha',
     zh: '翡翠抹茶',
-    noteEn: 'Verdant botanical tones — I detect ambitious kangkong or matcha!',
-    noteZh: '翠意盎然的草木色调，我闻到了满满空心菜与抹茶的雄心！',
+    noteEn: 'Lush jungle chlorophyll! Someone clearly inhaled kangkong and matcha like a superhero.',
+    noteZh: '这股扑面而来的热带雨林翠绿，空心菜和抹茶估计都立大功了！',
   },
   yellow: {
     en: 'Buttery Amber',
     zh: '浮油琥珀',
-    noteEn: 'A glossy golden sheen hinting at glorious fried indulgence.',
-    noteZh: '油光发亮的琥珀色，诉说着昨晚炸物与奶油的狂欢。',
+    noteEn: 'So gloriously glossy it practically needs sunglasses — fried indulgence sings loudly here.',
+    noteZh: '油光闪得我差点要戴墨镜！昨天的炸物和奶油肯定嗨翻天了。',
   },
   pale: {
     en: 'Porcelain Clay',
     zh: '白瓷陶土',
-    noteEn: 'An unexpectedly pale vintage — quite the quirky cream-heavy mystery.',
-    noteZh: '罕见的苍白复古色泽，仿佛一杯过于纯粹的奶油浓汤之谜。',
+    noteEn: 'Eerily chalky like a haunted latte — a bizarre vintage that leaves scientists scratching their heads.',
+    noteZh: '苍白得像一杯迷路的奶盖拿铁，连消化科教授看了都要扶眼镜！',
   },
   red: {
     en: 'Volcanic Chili',
     zh: '火山爆辣',
-    noteEn: 'Passionate crimson drama — pure pedas courage (or straining regret).',
-    noteZh: '炽热澎湃的绯红色，充满小辣椒的勇气与灵魂的呐喊。',
+    noteEn: 'Passionate crimson fireworks! Pure cili-padi bravado mixed with spicy bathroom regret.',
+    noteZh: '炽烈到快要喷火的绯红色！小辣椒勇气满分，屁股灵魂在尖叫。',
   },
   dark: {
     en: 'Midnight Espresso',
     zh: '午夜浓啡',
-    noteEn: 'Deep glossy noir — echoes of dark sweet drinks and late-night snacks.',
-    noteZh: '深邃闪亮的暗黑爵士色，回荡着甜饮料与宵夜饼干的余韵。',
+    noteEn: 'Velvety noir worthy of a late-night jazz solo — dark drinks and sneaky midnight snacks confirmed.',
+    noteZh: '黑得深邃又爵士，明显藏着浓甜饮料与深夜偷吃饼干的作案痕迹！',
   },
 };
 
@@ -618,33 +639,33 @@ export function getCritique(
   const linesZh: string[] = [];
 
   if (bristolType === 4) {
-    linesEn.push('Magnifique! A velvet silhouette worthy of a marble pedestal in Kuala Lumpur.');
-    linesZh.push('妙极了！如丝绒般流畅的线条，简直配得上放在大理石展台上巡展！');
+    linesEn.push('STOP THE PRESSES! My monocle just popped off and landed in my tea — pure velvet royalty worthy of an auction house!');
+    linesZh.push('全场起立！我的单边眼镜都惊掉进红茶里了——这丝滑曲线简直可以直接上拍卖行抢拍！');
   } else if (bristolType === 3 || bristolType === 5) {
-    linesEn.push('Respectable craft, darling — steady form, polite finish, room for fine tuning.');
-    linesZh.push('相当体面的作品啊——姿态稳重、收尾得体，稍加打磨便是巅峰。');
+    linesEn.push('Ooh la la, very polite posture! A respectable salon piece — tweak one meal and you might start a bidding war.');
+    linesZh.push('哎呀呀，挺讲究的沙龙佳作！身段端正只差一点火候，再调一顿饭就能封神。');
   } else if (bristolType <= 2) {
-    linesEn.push('Good heavens, this feels like a geology sample. Drink more water, lah!');
-    linesZh.push('我的天，这简直像块地质标本。拜托多喝点水多吃菜吧！');
+    linesEn.push('Good heavens, I called a geologist instead of a plumber! This masterpiece could double as a paperweight — drink water, lah!');
+    linesZh.push('我的老天鹅，这哪是排便，简直是在出土文物！拿去压泡面盖都绰绰有余，快去狂喝水吧！');
   } else {
-    linesEn.push('Dramatic! Bold! Practically orchestral turbulence in porcelain.');
-    linesZh.push('太有戏剧张力了！狂放不羁，宛如在马桶里上演交响海啸。');
+    linesEn.push('DRAMATIC! CHAOTIC! Your colon just performed a heavy-metal drum solo across innocent porcelain!');
+    linesZh.push('震撼人心！狂暴澎湃！你的肠胃刚刚在无辜的马桶里飙了一整段重金属架子鼓！');
   }
 
   linesEn.push(color.noteEn);
   linesZh.push(color.noteZh);
 
   if (af1) {
-    linesEn.push('A spicy or near-expiry gamble ended your feast early — brave wallet, bruised belly.');
-    linesZh.push('一顿高危美食让你提前直奔厕所——钱包赢了勇气，肠胃输了尊严。');
+    linesEn.push('That risky spicy or near-expiry gamble turned your feast into an express evacuation — salute to your brave stomach!');
+    linesZh.push('那口高危美食直接把饭局变成紧急疏散演习——钱包赢了面子，肠胃流了泪。');
   } else if (af2) {
-    linesEn.push('Scant fiber today. Tomorrow’s session shall demand heroic determination!');
-    linesZh.push('今日纤维严重告急，明天的你将需要史诗级的发力意志！');
+    linesEn.push('Almost zero fiber detected! Tomorrow’s toilet session shall be filmed as an action movie.');
+    linesZh.push('纤维含量几乎归零！明天坐上马桶那刻，建议自带燃系战歌当背景乐。');
   }
 
   if (hemorrhoidTriggered) {
-    linesEn.push('My monocle fogged — I sense fierce over-pushing battle scars. Breathe gently next time!');
-    linesZh.push('我的单边眼镜都起雾了——作品里透着过度用力的惨痛印记，下次温柔些吧！');
+    linesEn.push('WHOA — I detect seismic over-pushing battle scars! Please treat your poor rear end like delicate dim sum next time.');
+    linesZh.push('哇老——作品里写满了拼命用力的惨烈战损！下次拜托像对待虾饺一样温柔些好吗！');
   }
 
   return {
