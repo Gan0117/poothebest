@@ -2333,6 +2333,30 @@ textarea,
   animation: sheet-up 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.modal-card--leaderboard {
+  height: 80%;
+  max-height: 80%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.lb-sheet-header {
+  flex: 0 0 auto;
+  padding: 0 16px 10px;
+  background: var(--surface-shell);
+  border-bottom: 1.5px solid var(--hairline);
+}
+
+.lb-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
 .modal-sheet-handle {
   position: sticky;
   top: 0;
@@ -2428,13 +2452,51 @@ textarea,
 
 .lb-row {
   display: grid;
-  grid-template-columns: 32px 1fr auto 16px;
+  grid-template-columns: 32px 1fr auto;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   background: var(--card-bg);
   border: var(--border-hairline);
   border-radius: var(--radius-sm);
+}
+
+.lb-inspect-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--keladi-soft);
+  color: var(--keladi-dark);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.lb-self-card--btn {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.lb-self-card--btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(158, 107, 0, 0.16);
+}
+
+.lb-self-card--btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.lb-self-card--btn:focus-visible {
+  outline: 2.5px solid var(--keladi);
+  outline-offset: 2px;
 }
 
 .lb-row--btn {

@@ -118,15 +118,15 @@ function RankedDossierView({
   const hairLabel = HAIR_STYLE_LABELS[cfg.hairStyle] ?? HAIR_STYLE_LABELS.short;
 
   const outfitChips: Array<{ label: string; value: string; color?: string }> = [
-    { label: t.avatar.tabTop, value: t.avatar.topStyles[topStyle], color: cfg.topColor },
-    { label: t.avatar.tabBottom, value: t.avatar.bottomStyles[bottomStyle], color: cfg.bottomColor },
+    { label: t.avatar.tabTop, value: t.avatar.topStyles[topStyle] ?? topStyle, color: cfg.topColor },
+    { label: t.avatar.tabBottom, value: t.avatar.bottomStyles[bottomStyle] ?? bottomStyle, color: cfg.bottomColor },
     ...(accessory !== 'none'
-      ? [{ label: t.avatar.tabAcc, value: t.avatar.accessories[accessory] }]
+      ? [{ label: t.avatar.tabAcc, value: t.avatar.accessories[accessory] ?? accessory }]
       : []),
     ...(gear !== 'none'
-      ? [{ label: t.avatar.gearLabel, value: t.avatar.gears[gear] }]
+      ? [{ label: t.avatar.gearLabel, value: t.avatar.gears[gear] ?? gear }]
       : []),
-    { label: t.avatar.tabShoe, value: t.avatar.shoeStyles[shoeStyle], color: shoeColor },
+    { label: t.avatar.tabShoe, value: t.avatar.shoeStyles[shoeStyle] ?? shoeStyle, color: shoeColor },
     {
       label: t.avatar.hairStyle,
       value: lang === 'zh' ? hairLabel.zh : hairLabel.en,
@@ -470,6 +470,7 @@ export function LeaderboardModal({
         }));
 
   const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`);
+  const callerEntry = entries.find((e) => e.userId === currentUserId) ?? null;
 
   return (
     <div
@@ -481,13 +482,13 @@ export function LeaderboardModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-card modal-card--sheet stack-sm">
-        <div className="modal-sheet-handle" aria-hidden="true">
-          <span className="sheet-grab-pill" />
-        </div>
+      <div className="modal-card modal-card--sheet modal-card--leaderboard">
+        <div className="lb-sheet-header">
+          <div className="modal-sheet-handle" aria-hidden="true">
+            <span className="sheet-grab-pill" />
+          </div>
 
-        {selectedEntry ? (
-          <>
+          {selectedEntry ? (
             <div className="row-between">
               <button
                 type="button"
@@ -503,8 +504,28 @@ export function LeaderboardModal({
                 <X size={16} />
               </button>
             </div>
+          ) : (
+            <div className="row-between">
+              <div className="row-center">
+                <Trophy size={19} style={{ color: 'var(--durian-dark)' }} />
+                <h2 style={{ margin: 0, fontSize: '1.08rem' }}>{t.leaderboard.title}</h2>
+              </div>
+              <div className="row-center">
+                <span className="pill pill--pandan" style={{ fontSize: '0.66rem' }}>
+                  <span className="live-dot" />
+                  {t.leaderboard.liveBadge}
+                </span>
+                <button type="button" className="icon-btn" onClick={onClose} aria-label={t.close}>
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
-            {detailLoading ? (
+        <div className="lb-sheet-body stack-sm">
+          {selectedEntry ? (
+            detailLoading ? (
               <div className="row-center" style={{ justifyContent: 'center', padding: 32 }}>
                 <span className="spinner" />
                 <span className="font-display">{t.loading}</span>
@@ -530,266 +551,320 @@ export function LeaderboardModal({
                 detail={detail}
                 currentUserId={currentUserId}
               />
-            ) : null}
-          </>
-        ) : (
-          <>
-            <div className="row-between">
-              <div className="row-center">
-                <Trophy size={19} style={{ color: 'var(--durian-dark)' }} />
-                <h2 style={{ margin: 0, fontSize: '1.08rem' }}>{t.leaderboard.title}</h2>
-              </div>
-              <div className="row-center">
-                <span className="pill pill--pandan" style={{ fontSize: '0.66rem' }}>
-                  <span className="live-dot" />
-                  {t.leaderboard.liveBadge}
-                </span>
-                <button type="button" className="icon-btn" onClick={onClose} aria-label={t.close}>
-                  <X size={16} />
-                </button>
-              </div>
-            </div>
-
-            {/* Caller Summary + Bonus Tier Pills */}
-            <div className="bento-card bento-card--durian stack-xs" style={{ padding: '10px 12px' }}>
-              <div className="row-between">
-                <div>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--durian-ink)' }}>
-                    {lang === 'zh' ? '你的目前排名' : 'Your Throne Rank'}
-                  </div>
-                  <div className="font-display tabular" style={{ fontSize: '1.2rem', fontWeight: 800 }}>
-                    {callerRank
-                      ? `#${callerRank} / ${totalRanked}`
-                      : lang === 'zh'
-                        ? '未上榜'
-                        : 'Unranked'}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--durian-ink)' }}>
-                    {t.leaderboard.rankBonusLabel}
-                  </div>
-                  <span className="pill pill--pandan-solid tabular">
-                    {rankBonusPct > 0 ? `+${rankBonusPct}% RM` : '0%'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>
-                <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
-                  {lang === 'zh' ? '前 50% +5%' : 'Top 50% +5%'}
-                </span>
-                <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
-                  {lang === 'zh' ? '前 20% +10%' : 'Top 20% +10%'}
-                </span>
-                <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
-                  {lang === 'zh' ? '前 10% +15%' : 'Top 10% +15%'}
-                </span>
-              </div>
-
-              {activeEffect && (
-                <div
-                  className="row-center"
-                  style={{
-                    marginTop: 2,
-                    paddingTop: 6,
-                    borderTop: '1.5px dashed rgba(158, 107, 0, 0.28)',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  <Sparkles size={13} style={{ color: 'var(--keladi-dark)' }} />
-                  <span>
-                    {t.hud.activeBuff}: {lang === 'zh' ? activeEffect.labelZh : activeEffect.labelEn}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {isGuest && (
-              <div className="inline-alert inline-alert--warn" style={{ alignItems: 'center' }}>
-                <UserCheck size={16} style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1, fontSize: '0.74rem' }}>
-                  {lang === 'zh' ? '注册正式账号即可参赛上榜！' : 'Sign up to compete on the global throne!'}
-                </span>
+            ) : null
+          ) : (
+            <>
+              {/* Caller Summary + Bonus Tier Pills */}
+              {callerRank !== null && callerEntry ? (
                 <button
                   type="button"
-                  className="pop-btn pop-btn--pandan pop-btn--sm pop-btn--pill"
-                  onClick={() => {
-                    onClose();
-                    onOpenUpgrade();
-                  }}
+                  className="bento-card bento-card--durian lb-self-card--btn stack-xs"
+                  style={{ padding: '10px 12px' }}
+                  onClick={() => void handleSelectEntry(callerEntry)}
+                  aria-label={`${callerEntry.username} #${callerRank} ${t.leaderboard.inspectBtn}`}
                 >
-                  {t.auth.upgradeBtn}
+                  <div className="row-between">
+                    <div>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--durian-ink)' }}>
+                        {lang === 'zh' ? '你的目前排名' : 'Your Throne Rank'}
+                      </div>
+                      <div className="font-display tabular" style={{ fontSize: '1.2rem', fontWeight: 800 }}>
+                        {`#${callerRank} / ${totalRanked}`}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--durian-ink)' }}>
+                        {t.leaderboard.rankBonusLabel}
+                      </div>
+                      <div className="row-center" style={{ gap: 5 }}>
+                        <span className="pill pill--pandan-solid tabular">
+                          {rankBonusPct > 0 ? `+${rankBonusPct}% RM` : '0%'}
+                        </span>
+                        <span className="lb-inspect-pill" style={{ marginTop: 0 }}>
+                          {t.leaderboard.inspectBtn}
+                          <ChevronRight size={12} aria-hidden="true" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>
+                    <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
+                      {lang === 'zh' ? '前 50% +5%' : 'Top 50% +5%'}
+                    </span>
+                    <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
+                      {lang === 'zh' ? '前 20% +10%' : 'Top 20% +10%'}
+                    </span>
+                    <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
+                      {lang === 'zh' ? '前 10% +15%' : 'Top 10% +15%'}
+                    </span>
+                  </div>
+
+                  {activeEffect && (
+                    <div
+                      className="row-center"
+                      style={{
+                        marginTop: 2,
+                        paddingTop: 6,
+                        borderTop: '1.5px dashed rgba(158, 107, 0, 0.28)',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      <Sparkles size={13} style={{ color: 'var(--keladi-dark)' }} />
+                      <span>
+                        {t.hud.activeBuff}: {lang === 'zh' ? activeEffect.labelZh : activeEffect.labelEn}
+                      </span>
+                    </div>
+                  )}
                 </button>
-              </div>
-            )}
+              ) : (
+                <div className="bento-card bento-card--durian stack-xs" style={{ padding: '10px 12px' }}>
+                  <div className="row-between">
+                    <div>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--durian-ink)' }}>
+                        {lang === 'zh' ? '你的目前排名' : 'Your Throne Rank'}
+                      </div>
+                      <div className="font-display tabular" style={{ fontSize: '1.2rem', fontWeight: 800 }}>
+                        {callerRank
+                          ? `#${callerRank} / ${totalRanked}`
+                          : lang === 'zh'
+                            ? '未上榜'
+                            : 'Unranked'}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--durian-ink)' }}>
+                        {t.leaderboard.rankBonusLabel}
+                      </div>
+                      <span className="pill pill--pandan-solid tabular">
+                        {rankBonusPct > 0 ? `+${rankBonusPct}% RM` : '0%'}
+                      </span>
+                    </div>
+                  </div>
 
-            {loading ? (
-              <div className="row-center" style={{ justifyContent: 'center', padding: 24 }}>
-                <span className="spinner" />
-                <span className="font-display">{t.loading}</span>
-              </div>
-            ) : entries.length === 0 ? (
-              <div className="bento-card bento-card--soft" style={{ textAlign: 'center', padding: 20 }}>
-                <div style={{ fontSize: '1.9rem' }}>👑</div>
-                <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.84rem' }}>
-                  {t.leaderboard.emptyState}
-                </p>
-              </div>
-            ) : (
-              <div className="stack-sm">
-                <div
-                  className="muted"
-                  style={{ fontSize: '0.7rem', fontWeight: 700, textAlign: 'center' }}
-                >
-                  {t.leaderboard.tapHint}
+                  <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>
+                    <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
+                      {lang === 'zh' ? '前 50% +5%' : 'Top 50% +5%'}
+                    </span>
+                    <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
+                      {lang === 'zh' ? '前 20% +10%' : 'Top 20% +10%'}
+                    </span>
+                    <span className="pill" style={{ fontSize: '0.64rem', background: '#fff' }}>
+                      {lang === 'zh' ? '前 10% +15%' : 'Top 10% +15%'}
+                    </span>
+                  </div>
+
+                  {activeEffect && (
+                    <div
+                      className="row-center"
+                      style={{
+                        marginTop: 2,
+                        paddingTop: 6,
+                        borderTop: '1.5px dashed rgba(158, 107, 0, 0.28)',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      <Sparkles size={13} style={{ color: 'var(--keladi-dark)' }} />
+                      <span>
+                        {t.hud.activeBuff}: {lang === 'zh' ? activeEffect.labelZh : activeEffect.labelEn}
+                      </span>
+                    </div>
+                  )}
                 </div>
+              )}
 
-                {/* Top-3 Podium Strip */}
-                {entries.length >= 2 && (
-                  <div
-                    className="podium-grid"
-                    style={{
-                      gridTemplateColumns:
-                        topThree.length === 2 ? 'repeat(2, 1fr)' : '1fr 1.12fr 1fr',
+              {isGuest && (
+                <div className="inline-alert inline-alert--warn" style={{ alignItems: 'center' }}>
+                  <UserCheck size={16} style={{ flexShrink: 0 }} />
+                  <span style={{ flex: 1, fontSize: '0.74rem' }}>
+                    {lang === 'zh' ? '注册正式账号即可参赛上榜！' : 'Sign up to compete on the global throne!'}
+                  </span>
+                  <button
+                    type="button"
+                    className="pop-btn pop-btn--pandan pop-btn--sm pop-btn--pill"
+                    onClick={() => {
+                      onClose();
+                      onOpenUpgrade();
                     }}
                   >
-                    {podiumOrder.map(({ entry, rank, slot }) => {
-                      const isSelf = entry.userId === currentUserId;
-                      return (
-                        <button
-                          key={entry.userId}
-                          type="button"
-                          className={`podium-slot podium-slot--btn podium-slot--${slot} ${isSelf ? 'podium-slot--self' : ''}`}
-                          onClick={() => void handleSelectEntry(entry)}
-                          aria-label={`${entry.username} #${rank} ${entry.healthScore}`}
-                        >
-                          <div style={{ fontSize: slot === 1 ? '1.45rem' : '1.2rem', lineHeight: 1 }}>
-                            {medal(rank)}
-                          </div>
-                          <div
-                            className="font-display"
-                            style={{
-                              fontSize: '0.78rem',
-                              fontWeight: 800,
-                              maxWidth: '100%',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {entry.username}
-                          </div>
-                          {isSelf && (
-                            <span className="pill pill--coral-solid" style={{ fontSize: '0.56rem', padding: '1px 5px' }}>
-                              {t.leaderboard.youBadge}
-                            </span>
-                          )}
-                          <div
-                            className="font-display tabular"
-                            style={{
-                              fontSize: slot === 1 ? '1.25rem' : '1.05rem',
-                              fontWeight: 800,
-                              color: slot === 1 ? 'var(--durian-ink)' : 'var(--ink)',
-                            }}
-                          >
-                            {entry.healthScore}
-                          </div>
-                          <span
-                            className="pill pill--keladi"
-                            style={{
-                              fontSize: '0.58rem',
-                              padding: '1px 5px',
-                              maxWidth: '100%',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            #{entry.bristolType}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                    {t.auth.upgradeBtn}
+                  </button>
+                </div>
+              )}
 
-                {/* Ranked Rows */}
-                {restEntries.length > 0 && (
-                  <div className="lb-table">
-                    {restEntries.map((entry, idx) => {
-                      const rank = entry.rank ?? (entries.length >= 2 ? idx + 4 : idx + 1);
-                      const isSelf = entry.userId === currentUserId;
-                      return (
-                        <button
-                          key={entry.userId}
-                          type="button"
-                          className={`lb-row lb-row--btn ${isSelf ? 'lb-row--self' : ''}`}
-                          onClick={() => void handleSelectEntry(entry)}
-                          aria-label={`${entry.username} #${rank} ${entry.stoolName} ${entry.healthScore}`}
-                        >
-                          <div
-                            className="font-display tabular"
-                            style={{ fontWeight: 800, fontSize: '0.84rem', textAlign: 'center', color: 'var(--ink-soft)' }}
+              {loading ? (
+                <div className="row-center" style={{ justifyContent: 'center', padding: 24 }}>
+                  <span className="spinner" />
+                  <span className="font-display">{t.loading}</span>
+                </div>
+              ) : entries.length === 0 ? (
+                <div className="bento-card bento-card--soft" style={{ textAlign: 'center', padding: 20 }}>
+                  <div style={{ fontSize: '1.9rem' }}>👑</div>
+                  <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.84rem' }}>
+                    {t.leaderboard.emptyState}
+                  </p>
+                </div>
+              ) : (
+                <div className="stack-sm">
+                  <div
+                    className="muted"
+                    style={{ fontSize: '0.7rem', fontWeight: 700, textAlign: 'center' }}
+                  >
+                    {t.leaderboard.tapHint}
+                  </div>
+
+                  {/* Top-3 Podium Strip */}
+                  {entries.length >= 2 && (
+                    <div
+                      className="podium-grid"
+                      style={{
+                        gridTemplateColumns:
+                          topThree.length === 2 ? 'repeat(2, 1fr)' : '1fr 1.12fr 1fr',
+                      }}
+                    >
+                      {podiumOrder.map(({ entry, rank, slot }) => {
+                        const isSelf = entry.userId === currentUserId;
+                        return (
+                          <button
+                            key={entry.userId}
+                            type="button"
+                            className={`podium-slot podium-slot--btn podium-slot--${slot} ${isSelf ? 'podium-slot--self' : ''}`}
+                            onClick={() => void handleSelectEntry(entry)}
+                            aria-label={`${entry.username} #${rank} ${entry.healthScore}`}
                           >
-                            {medal(rank)}
-                          </div>
-                          <div style={{ minWidth: 0, textAlign: 'left' }}>
-                            <div className="row-center" style={{ gap: 5 }}>
-                              <strong
-                                className="font-display"
-                                style={{
-                                  fontSize: '0.86rem',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {entry.username}
-                              </strong>
-                              {isSelf && (
-                                <span
-                                  className="pill pill--coral-solid"
-                                  style={{ fontSize: '0.58rem', padding: '1px 6px' }}
-                                >
-                                  {t.leaderboard.youBadge}
-                                </span>
-                              )}
+                            <div style={{ fontSize: slot === 1 ? '1.45rem' : '1.2rem', lineHeight: 1 }}>
+                              {medal(rank)}
                             </div>
                             <div
+                              className="font-display"
                               style={{
-                                fontSize: '0.7rem',
-                                color: 'var(--ink-soft)',
+                                fontSize: '0.78rem',
+                                fontWeight: 800,
+                                maxWidth: '100%',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              #{entry.bristolType} {entry.stoolName}
+                              {entry.username}
+                            </div>
+                            {isSelf && (
+                              <span className="pill pill--coral-solid" style={{ fontSize: '0.56rem', padding: '1px 5px' }}>
+                                {t.leaderboard.youBadge}
+                              </span>
+                            )}
+                            <div
+                              className="font-display tabular"
+                              style={{
+                                fontSize: slot === 1 ? '1.25rem' : '1.05rem',
+                                fontWeight: 800,
+                                color: slot === 1 ? 'var(--durian-ink)' : 'var(--ink)',
+                              }}
+                            >
+                              {entry.healthScore}
                             </div>
                             <span
                               className="pill pill--keladi"
-                              style={{ fontSize: '0.6rem', padding: '1px 6px', marginTop: 3 }}
+                              style={{
+                                fontSize: '0.58rem',
+                                padding: '1px 5px',
+                                maxWidth: '100%',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
                             >
-                              {lang === 'zh' ? entry.passiveEffectLabelZh : entry.passiveEffectLabelEn}
+                              #{entry.bristolType}
                             </span>
-                          </div>
-                          <div
-                            className="font-display tabular"
-                            style={{ textAlign: 'right', fontWeight: 800, fontSize: '1.02rem' }}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Ranked Rows */}
+                  {restEntries.length > 0 && (
+                    <div className="lb-table">
+                      {restEntries.map((entry, idx) => {
+                        const rank = entry.rank ?? (entries.length >= 2 ? idx + 4 : idx + 1);
+                        const isSelf = entry.userId === currentUserId;
+                        return (
+                          <button
+                            key={entry.userId}
+                            type="button"
+                            className={`lb-row lb-row--btn ${isSelf ? 'lb-row--self' : ''}`}
+                            onClick={() => void handleSelectEntry(entry)}
+                            aria-label={`${entry.username} #${rank} ${entry.stoolName} ${entry.healthScore}`}
                           >
-                            {entry.healthScore}
-                          </div>
-                          <ChevronRight size={15} style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        )}
+                            <div
+                              className="font-display tabular"
+                              style={{ fontWeight: 800, fontSize: '0.84rem', textAlign: 'center', color: 'var(--ink-soft)' }}
+                            >
+                              {medal(rank)}
+                            </div>
+                            <div style={{ minWidth: 0, textAlign: 'left' }}>
+                              <div className="row-center" style={{ gap: 5 }}>
+                                <strong
+                                  className="font-display"
+                                  style={{
+                                    fontSize: '0.86rem',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {entry.username}
+                                </strong>
+                                {isSelf && (
+                                  <span
+                                    className="pill pill--coral-solid"
+                                    style={{ fontSize: '0.58rem', padding: '1px 6px' }}
+                                  >
+                                    {t.leaderboard.youBadge}
+                                  </span>
+                                )}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: '0.7rem',
+                                  color: 'var(--ink-soft)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                #{entry.bristolType} {entry.stoolName}
+                              </div>
+                              <span
+                                className="pill pill--keladi"
+                                style={{ fontSize: '0.6rem', padding: '1px 6px', marginTop: 3 }}
+                              >
+                                {lang === 'zh' ? entry.passiveEffectLabelZh : entry.passiveEffectLabelEn}
+                              </span>
+                            </div>
+                            <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                              <div
+                                className="font-display tabular"
+                                style={{ fontWeight: 800, fontSize: '1.05rem', lineHeight: 1.1 }}
+                              >
+                                {entry.healthScore}
+                              </div>
+                              <span className="lb-inspect-pill">
+                                {t.leaderboard.inspectBtn}
+                                <ChevronRight size={12} aria-hidden="true" />
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

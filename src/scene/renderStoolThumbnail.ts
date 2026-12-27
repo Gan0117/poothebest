@@ -117,8 +117,8 @@ export function getAvatarThumbnail(gender: Gender, avatarConfig: AvatarConfig): 
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
-  camera.position.set(0.32, 1.18, 3.15);
-  camera.lookAt(0, 0.92, 0);
+  camera.position.set(0.32, 1.15, 3.65);
+  camera.lookAt(0, 0.98, 0);
 
   const hemi = new THREE.HemisphereLight('#FFFBF2', '#D8CEE8', 1.35);
   scene.add(hemi);

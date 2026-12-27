@@ -160,6 +160,7 @@ export interface I18nStrings {
     metricsLabel: string;
     loadError: string;
     notFound: string;
+    inspectBtn: string;
   };
   avatar: {
     title: string;
@@ -429,6 +430,7 @@ export const I18N: Record<Language, I18nStrings> = {
       metricsLabel: 'Lab Metrics',
       loadError: 'Could not load player details. Try again.',
       notFound: 'This player is no longer on the ranking.',
+      inspectBtn: 'View',
     },
     avatar: {
       title: 'Chibi Wardrobe',
@@ -696,6 +698,7 @@ export const I18N: Record<Language, I18nStrings> = {
       metricsLabel: '成分检测',
       loadError: '读取详情失败，请稍后重试。',
       notFound: '该玩家已不在排行榜上。',
+      inspectBtn: '查看',
     },
     avatar: {
       title: '潮玩换装间',
