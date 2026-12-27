@@ -28,12 +28,12 @@ interface CameraPreset {
 }
 
 const CAMERA_PRESETS: Record<SceneMode, CameraPreset> = {
-  auth: { pos: [0.6, 2.3, 6.2], look: [0, 1.45, -0.4], portraitPullback: 1.38 },
+  auth: { pos: [0.45, 2.35, 6.7], look: [0, 1.88, -0.4], portraitPullback: 1.38 },
   street: { pos: [0.15, 2.55, 7.6], look: [0.05, 1.65, -0.8], portraitPullback: 1.35 },
   shop: { pos: [-0.35, 2.15, 5.4], look: [0.15, 1.95, -0.9], portraitPullback: 1.28 },
   toilet: { pos: [0.75, 1.85, 3.65], look: [0.0, 0.98, -0.25], portraitPullback: 1.25 },
-  reveal: { pos: [0.25, 2.05, 3.6], look: [0.0, 1.05, 0.0], portraitPullback: 1.18 },
-  appraise: { pos: [0.45, 1.95, 4.75], look: [0.32, 1.08, 0.05], portraitPullback: 1.34 },
+  reveal: { pos: [0.25, 1.95, 3.85], look: [0.0, 1.0, 0.0], portraitPullback: 1.22 },
+  appraise: { pos: [0.45, 2.1, 5.45], look: [0.32, 1.32, 0.05], portraitPullback: 1.38 },
 };
 
 const BG_DAY_STREET = new THREE.Color('#BFE2F7');

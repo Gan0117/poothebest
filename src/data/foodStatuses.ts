@@ -181,7 +181,12 @@ export function rollShopMenuStatuses(
   const result: Record<string, FoodStatusId | null> = {};
 
   for (const food of getFoodsByShop(shopId)) {
-    result[food.id] = pickWeighted(weights, rng);
+    // Plain drinks and sweet snacks shouldn't roll nonsensical spicy/oily modifiers.
+    const eligibleWeights =
+      food.category === 'drink' || food.id === 'sm_chocolate_biscuits'
+        ? weights.filter(([status]) => status !== 'extra_spicy' && status !== 'extra_oily')
+        : weights;
+    result[food.id] = pickWeighted(eligibleWeights, rng);
   }
   return result;
 }

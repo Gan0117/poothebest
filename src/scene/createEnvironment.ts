@@ -598,7 +598,7 @@ export function createEnvironment(): EnvironmentHandle {
 
   const stageFloor = new THREE.Mesh(
     new THREE.CylinderGeometry(6.5, 6.5, 0.16, 36),
-    createVinylMaterial('#3B2630', 0.72)
+    createVinylMaterial('#523946', 0.72)
   );
   stageFloor.position.y = -0.08;
   stageFloor.receiveShadow = true;
@@ -629,14 +629,28 @@ export function createEnvironment(): EnvironmentHandle {
   platter.receiveShadow = true;
   stageGroup.add(platter);
 
-  // Reveal-only cheerful backdrop decor.
+  // Reveal-only clean soft studio stage mat & warm spotlight halo (avoids stark giant wall disc).
   const revealDecorGroup = new THREE.Group();
-  const revealDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(2.6, 32),
-    createEmissiveMaterial('#FFE6C4', 0.22, { roughness: 0.8 })
+  const revealFloor = new THREE.Mesh(
+    new THREE.CylinderGeometry(6.6, 6.6, 0.17, 36),
+    createVinylMaterial('#E8D7BC', 0.78)
   );
-  revealDisc.position.set(0, 1.7, -2.1);
-  revealDecorGroup.add(revealDisc);
+  revealFloor.position.y = -0.075;
+  revealFloor.receiveShadow = true;
+  revealDecorGroup.add(revealFloor);
+  const revealRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.05, 1.48, 36),
+    new THREE.MeshBasicMaterial({
+      color: '#FFF4DC',
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  revealRing.rotation.x = -Math.PI / 2;
+  revealRing.position.y = 0.015;
+  revealDecorGroup.add(revealRing);
   stageGroup.add(revealDecorGroup);
 
   // Appraise-only jazzy velvet curtains, golden arch ring, & lifted silver cloche!
