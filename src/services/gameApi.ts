@@ -1,0 +1,744 @@
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+import type {
+  AvatarConfig,
+  BristolType,
+  ConsumedFood,
+  Gender,
+  Language,
+  MinigameResult,
+  PassiveEffectCode,
+  PlayerProfile,
+  RankingEntry,
+  StoolColorVariant,
+  StoolRecord,
+} from '../types/game';
+
+const GUEST_STORAGE_KEY = 'poothebest_guest_state';
+const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
+  hairStyle: 'short',
+  hairColor: '#2B1B12',
+  topColor: '#38B75D',
+  bottomColor: '#3A4F7A',
+  accessory: 'none',
+};
+
+interface GuestState {
+  profile: PlayerProfile;
+  records: StoolRecord[];
+  activeRanking: RankingEntry | null;
+}
+
+interface ProfileRow {
+  id: string;
+  username: string;
+  gender: Gender;
+  avatar_config: Partial<AvatarConfig> | null;
+  language: Language;
+  money: number | string;
+  current_day: number;
+  onboarding_completed: boolean;
+  debuff_af1_max_fullness: boolean;
+  debuff_af2_constipation: boolean;
+}
+
+interface StoolRecordRow {
+  id: string;
+  user_id: string;
+  day_number: number;
+  bristol_type: number;
+  color_variant: StoolColorVariant;
+  health_score: number;
+  minigame_stats: MinigameResult;
+  meals_summary: ConsumedFood[];
+  af1_triggered: boolean;
+  af2_triggered: boolean;
+  action_taken: 'flushed' | 'appraised';
+  flush_earnings: number | string;
+  appraisal_fee: number | string;
+  critique_en: string;
+  critique_zh: string;
+  passive_effect_code: PassiveEffectCode;
+  passive_effect_value: number | string;
+  created_at: string;
+}
+
+interface RankingRow {
+  user_id: string;
+  stool_record_id: string;
+  username: string;
+  stool_name: string;
+  bristol_type: number;
+  color_variant: StoolColorVariant;
+  health_score: number;
+  passive_effect_code: PassiveEffectCode;
+  passive_effect_value: number | string;
+  passive_effect_label_en: string;
+  passive_effect_label_zh: string;
+  updated_at: string;
+  rank?: number;
+}
+
+interface LeaderboardRpcResponse {
+  entries: RankingRow[];
+  callerRank: number | null;
+  totalRanked: number;
+  rankBonusPct: number;
+}
+
+interface CompleteDayRpcResponse {
+  record: StoolRecordRow;
+  profile: ProfileRow;
+}
+
+export interface AuthResult {
+  profile: PlayerProfile | null;
+  needsEmailConfirmation: boolean;
+  isLocalGuest: boolean;
+}
+
+export interface ProfileUpdates {
+  username?: string;
+  gender?: Gender;
+  avatarConfig?: AvatarConfig;
+  language?: Language;
+  onboardingCompleted?: boolean;
+}
+
+export interface CompleteDayStoolPayload {
+  dayNumber: number;
+  bristolType: BristolType;
+  colorVariant: StoolColorVariant;
+  healthScore: number;
+  minigameStats: MinigameResult;
+  mealsSummary: ConsumedFood[];
+  af1Triggered: boolean;
+  af2Triggered: boolean;
+  actionTaken: 'flushed' | 'appraised';
+  flushEarnings: number;
+  appraisalFee: number;
+  critiqueEn: string;
+  critiqueZh: string;
+  passiveEffectCode: PassiveEffectCode;
+  passiveEffectValue: number;
+}
+
+export interface CompleteDayStoolResult {
+  record: StoolRecord;
+  profile: PlayerProfile;
+}
+
+export interface EquipRankedStoolPayload {
+  stoolRecordId: string;
+  stoolName: string;
+  passiveEffectLabelEn: string;
+  passiveEffectLabelZh: string;
+}
+
+export interface LeaderboardResponse {
+  entries: RankingEntry[];
+  callerRank: number | null;
+  totalRanked: number;
+  rankBonusPct: number;
+}
+
+function normalizeAvatarConfig(raw: Partial<AvatarConfig> | null | undefined): AvatarConfig {
+  return { ...DEFAULT_AVATAR_CONFIG, ...(raw ?? {}) };
+}
+
+function roundRm(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function mapProfileRow(row: ProfileRow, isGuest: boolean): PlayerProfile {
+  return {
+    id: row.id,
+    isGuest,
+    username: row.username,
+    gender: row.gender,
+    avatarConfig: normalizeAvatarConfig(row.avatar_config),
+    language: row.language,
+    money: Number(row.money),
+    currentDay: Number(row.current_day),
+    onboardingCompleted: Boolean(row.onboarding_completed),
+    debuffAf1MaxFullness: Boolean(row.debuff_af1_max_fullness),
+    debuffAf2Constipation: Boolean(row.debuff_af2_constipation),
+  };
+}
+
+function mapStoolRecordRow(row: StoolRecordRow): StoolRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    dayNumber: Number(row.day_number),
+    bristolType: Number(row.bristol_type) as BristolType,
+    colorVariant: row.color_variant,
+    healthScore: Number(row.health_score),
+    minigameStats: row.minigame_stats,
+    mealsSummary: Array.isArray(row.meals_summary) ? row.meals_summary : [],
+    af1Triggered: Boolean(row.af1_triggered),
+    af2Triggered: Boolean(row.af2_triggered),
+    actionTaken: row.action_taken,
+    flushEarnings: Number(row.flush_earnings),
+    appraisalFee: Number(row.appraisal_fee),
+    critiqueEn: row.critique_en ?? '',
+    critiqueZh: row.critique_zh ?? '',
+    passiveEffectCode: row.passive_effect_code,
+    passiveEffectValue: Number(row.passive_effect_value),
+    createdAt: row.created_at,
+  };
+}
+
+function mapRankingRow(row: RankingRow): RankingEntry {
+  return {
+    userId: row.user_id,
+    stoolRecordId: row.stool_record_id,
+    username: row.username,
+    stoolName: row.stool_name,
+    bristolType: Number(row.bristol_type) as BristolType,
+    colorVariant: row.color_variant,
+    healthScore: Number(row.health_score),
+    passiveEffectCode: row.passive_effect_code,
+    passiveEffectValue: Number(row.passive_effect_value),
+    passiveEffectLabelEn: row.passive_effect_label_en ?? '',
+    passiveEffectLabelZh: row.passive_effect_label_zh ?? '',
+    updatedAt: row.updated_at,
+    rank: row.rank !== undefined ? Number(row.rank) : undefined,
+  };
+}
+
+function getStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function readGuestState(): GuestState | null {
+  const storage = getStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(GUEST_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as GuestState;
+  } catch {
+    return null;
+  }
+}
+
+function writeGuestState(state: GuestState): void {
+  const storage = getStorage();
+  if (!storage) return;
+  storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(state));
+}
+
+function clearGuestState(): void {
+  const storage = getStorage();
+  if (!storage) return;
+  storage.removeItem(GUEST_STORAGE_KEY);
+}
+
+function makeLocalId(prefix: string): string {
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `${prefix}-${randomPart}`;
+}
+
+function metadataToDefaults(session: Session): {
+  username: string;
+  gender: Gender;
+  avatarConfig: AvatarConfig;
+  language: Language;
+} {
+  const meta = session.user.user_metadata ?? {};
+  const gender: Gender = meta.gender === 'female' ? 'female' : 'male';
+  const language: Language = meta.language === 'zh' ? 'zh' : 'en';
+  const username =
+    typeof meta.username === 'string' && meta.username.trim().length > 0
+      ? meta.username.trim()
+      : session.user.email?.split('@')[0] || 'Player';
+  return {
+    username,
+    gender,
+    avatarConfig: normalizeAvatarConfig(meta.avatar_config as Partial<AvatarConfig> | undefined),
+    language,
+  };
+}
+
+async function ensureRemoteProfile(
+  username: string,
+  gender: Gender,
+  avatarConfig: AvatarConfig,
+  language: Language,
+  isGuest: boolean,
+): Promise<PlayerProfile> {
+  if (!supabase) throw new Error('Supabase is not configured');
+  const { data, error } = await supabase.rpc('ensure_profile', {
+    p_username: username.trim() || 'Player',
+    p_gender: gender,
+    p_avatar_config: avatarConfig,
+    p_language: language,
+  });
+  if (error) throw new Error(error.message);
+  return mapProfileRow(data as ProfileRow, isGuest);
+}
+
+export async function getCurrentSession(): Promise<Session | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) return null;
+  return data.session;
+}
+
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  username: string,
+  gender: Gender,
+  avatarConfig: AvatarConfig,
+  language: Language,
+): Promise<AuthResult> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured. Please use Guest mode.');
+  }
+  const cleanUsername = username.trim() || 'Player';
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: {
+        username: cleanUsername,
+        gender,
+        avatar_config: avatarConfig,
+        language,
+      },
+    },
+  });
+  if (error) throw new Error(error.message);
+  if (!data.session) {
+    return { profile: null, needsEmailConfirmation: true, isLocalGuest: false };
+  }
+  clearGuestState();
+  const profile = await ensureRemoteProfile(cleanUsername, gender, avatarConfig, language, false);
+  return { profile, needsEmailConfirmation: false, isLocalGuest: false };
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<PlayerProfile> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured. Please use Guest mode.');
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw new Error(error.message);
+  if (!data.session) throw new Error('Unable to establish session.');
+  clearGuestState();
+  const defaults = metadataToDefaults(data.session);
+  return ensureRemoteProfile(
+    defaults.username,
+    defaults.gender,
+    defaults.avatarConfig,
+    defaults.language,
+    false,
+  );
+}
+
+export async function signInAsGuest(
+  username: string,
+  gender: Gender,
+  avatarConfig: AvatarConfig,
+  language: Language,
+): Promise<AuthResult> {
+  const cleanUsername = username.trim() || 'Guest Lah';
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.auth.signInAnonymously({
+        options: {
+          data: {
+            username: cleanUsername,
+            gender,
+            avatar_config: avatarConfig,
+            language,
+            is_guest: true,
+          },
+        },
+      });
+      if (!error && data.session) {
+        clearGuestState();
+        const profile = await ensureRemoteProfile(
+          cleanUsername,
+          gender,
+          avatarConfig,
+          language,
+          true,
+        );
+        return { profile, needsEmailConfirmation: false, isLocalGuest: false };
+      }
+    } catch {
+      // Anonymous auth disabled or unreachable; fall through to local Guest mode.
+    }
+  }
+
+  // shortcut: local Guest profile persists in localStorage and cannot submit to the global leaderboard until the player signs up.
+  const existing = readGuestState();
+  const profile: PlayerProfile = existing
+    ? {
+        ...existing.profile,
+        username: cleanUsername,
+        gender,
+        avatarConfig: normalizeAvatarConfig(avatarConfig),
+        language,
+        isGuest: true,
+      }
+    : {
+        id: makeLocalId('guest'),
+        isGuest: true,
+        username: cleanUsername,
+        gender,
+        avatarConfig: normalizeAvatarConfig(avatarConfig),
+        language,
+        money: 30,
+        currentDay: 1,
+        onboardingCompleted: false,
+        debuffAf1MaxFullness: false,
+        debuffAf2Constipation: false,
+      };
+  writeGuestState({
+    profile,
+    records: existing?.records ?? [],
+    activeRanking: existing?.activeRanking ?? null,
+  });
+  return { profile, needsEmailConfirmation: false, isLocalGuest: true };
+}
+
+export async function signOut(): Promise<void> {
+  clearGuestState();
+  if (!supabase) return;
+  const { error } = await supabase.auth.signOut();
+  if (error) throw new Error(error.message);
+}
+
+export async function loadProfile(userId?: string): Promise<PlayerProfile | null> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const targetId = userId ?? session.user.id;
+    const isSelf = targetId === session.user.id;
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(
+        'id, username, gender, avatar_config, language, money, current_day, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
+      )
+      .eq('id', targetId)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (data) {
+      return mapProfileRow(data as ProfileRow, Boolean(isSelf && session.user.is_anonymous));
+    }
+    if (isSelf) {
+      const defaults = metadataToDefaults(session);
+      return ensureRemoteProfile(
+        defaults.username,
+        defaults.gender,
+        defaults.avatarConfig,
+        defaults.language,
+        Boolean(session.user.is_anonymous),
+      );
+    }
+    return null;
+  }
+
+  const guest = readGuestState();
+  if (!guest) return null;
+  if (userId && guest.profile.id !== userId) return null;
+  return guest.profile;
+}
+
+export async function saveProfile(updates: ProfileUpdates): Promise<PlayerProfile> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('update_player_profile', {
+      p_username: updates.username ?? null,
+      p_gender: updates.gender ?? null,
+      p_avatar_config: updates.avatarConfig ?? null,
+      p_language: updates.language ?? null,
+      p_onboarding_completed: updates.onboardingCompleted ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return mapProfileRow(data as ProfileRow, Boolean(session.user.is_anonymous));
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const cleanUsername = updates.username !== undefined ? updates.username.trim() : undefined;
+  if (cleanUsername !== undefined && cleanUsername.length === 0) {
+    throw new Error('Username cannot be empty.');
+  }
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    username: cleanUsername ?? guest.profile.username,
+    gender: updates.gender ?? guest.profile.gender,
+    avatarConfig: updates.avatarConfig
+      ? normalizeAvatarConfig(updates.avatarConfig)
+      : guest.profile.avatarConfig,
+    language: updates.language ?? guest.profile.language,
+    onboardingCompleted: updates.onboardingCompleted ?? guest.profile.onboardingCompleted,
+  };
+  const updatedRanking =
+    guest.activeRanking && cleanUsername
+      ? { ...guest.activeRanking, username: cleanUsername }
+      : guest.activeRanking;
+  writeGuestState({ ...guest, profile: updatedProfile, activeRanking: updatedRanking });
+  return updatedProfile;
+}
+
+export async function spendMoney(amount: number): Promise<number> {
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error('Spend amount must be non-negative.');
+  }
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('spend_money', {
+      p_amount: roundRm(amount),
+    });
+    if (error) throw new Error(error.message);
+    return Number(data);
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const cost = roundRm(amount);
+  if (guest.profile.money < cost) {
+    throw new Error('Insufficient funds.');
+  }
+  const newBalance = roundRm(guest.profile.money - cost);
+  writeGuestState({ ...guest, profile: { ...guest.profile, money: newBalance } });
+  return newBalance;
+}
+
+export async function completeDayStool(
+  payload: CompleteDayStoolPayload,
+): Promise<CompleteDayStoolResult> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('complete_day_stool', {
+      p_day_number: payload.dayNumber,
+      p_bristol_type: payload.bristolType,
+      p_color_variant: payload.colorVariant,
+      p_health_score: Math.round(payload.healthScore),
+      p_minigame_stats: payload.minigameStats,
+      p_meals_summary: payload.mealsSummary,
+      p_af1_triggered: payload.af1Triggered,
+      p_af2_triggered: payload.af2Triggered,
+      p_action_taken: payload.actionTaken,
+      p_flush_earnings: roundRm(payload.flushEarnings),
+      p_appraisal_fee: roundRm(payload.appraisalFee),
+      p_critique_en: payload.critiqueEn,
+      p_critique_zh: payload.critiqueZh,
+      p_passive_effect_code: payload.passiveEffectCode,
+      p_passive_effect_value: payload.passiveEffectValue,
+    });
+    if (error) throw new Error(error.message);
+    const parsed = data as CompleteDayRpcResponse;
+    return {
+      record: mapStoolRecordRow(parsed.record),
+      profile: mapProfileRow(parsed.profile, Boolean(session.user.is_anonymous)),
+    };
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const flushEarnings = payload.actionTaken === 'flushed' ? roundRm(Math.max(0, payload.flushEarnings)) : 0;
+  const appraisalFee = payload.actionTaken === 'appraised' ? roundRm(Math.max(0, payload.appraisalFee)) : 0;
+
+  let nextMoney = guest.profile.money;
+  if (payload.actionTaken === 'flushed') {
+    nextMoney = roundRm(nextMoney + flushEarnings);
+  } else {
+    if (nextMoney < appraisalFee) {
+      throw new Error('Insufficient funds for appraisal.');
+    }
+    nextMoney = roundRm(nextMoney - appraisalFee);
+  }
+
+  const record: StoolRecord = {
+    id: makeLocalId('stool'),
+    userId: guest.profile.id,
+    dayNumber: guest.profile.currentDay,
+    bristolType: payload.bristolType,
+    colorVariant: payload.colorVariant,
+    healthScore: Math.round(payload.healthScore),
+    minigameStats: payload.minigameStats,
+    mealsSummary: payload.mealsSummary,
+    af1Triggered: payload.af1Triggered,
+    af2Triggered: payload.af2Triggered,
+    actionTaken: payload.actionTaken,
+    flushEarnings,
+    appraisalFee,
+    critiqueEn: payload.critiqueEn,
+    critiqueZh: payload.critiqueZh,
+    passiveEffectCode: payload.passiveEffectCode,
+    passiveEffectValue: payload.passiveEffectValue,
+    createdAt: new Date().toISOString(),
+  };
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: nextMoney,
+    currentDay: guest.profile.currentDay + 1,
+    debuffAf1MaxFullness: payload.af1Triggered,
+    debuffAf2Constipation: payload.af2Triggered,
+  };
+  writeGuestState({
+    ...guest,
+    profile: updatedProfile,
+    records: [record, ...guest.records],
+  });
+  return { record, profile: updatedProfile };
+}
+
+export async function equipRankedStool(payload: EquipRankedStoolPayload): Promise<RankingEntry> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('equip_ranked_stool', {
+      p_stool_record_id: payload.stoolRecordId,
+      p_stool_name: payload.stoolName.trim() || 'Appraised Stool',
+      p_passive_effect_label_en: payload.passiveEffectLabelEn,
+      p_passive_effect_label_zh: payload.passiveEffectLabelZh,
+    });
+    if (error) throw new Error(error.message);
+    return mapRankingRow(data as RankingRow);
+  }
+
+  // shortcut: local Guest mode stores active stool passive locally; online ranking requires an authenticated Supabase account.
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const record = guest.records.find((r) => r.id === payload.stoolRecordId);
+  if (!record) throw new Error('Stool record not found.');
+  if (record.actionTaken !== 'appraised') {
+    throw new Error('Only appraised stools can be equipped.');
+  }
+  const entry: RankingEntry = {
+    userId: guest.profile.id,
+    stoolRecordId: record.id,
+    username: guest.profile.username,
+    stoolName: payload.stoolName.trim() || 'Appraised Stool',
+    bristolType: record.bristolType,
+    colorVariant: record.colorVariant,
+    healthScore: record.healthScore,
+    passiveEffectCode: record.passiveEffectCode,
+    passiveEffectValue: record.passiveEffectValue,
+    passiveEffectLabelEn: payload.passiveEffectLabelEn,
+    passiveEffectLabelZh: payload.passiveEffectLabelZh,
+    updatedAt: new Date().toISOString(),
+  };
+  writeGuestState({ ...guest, activeRanking: entry });
+  return entry;
+}
+
+export async function getLeaderboardWithRank(limit = 50): Promise<LeaderboardResponse> {
+  if (!supabase) {
+    return { entries: [], callerRank: null, totalRanked: 0, rankBonusPct: 0 };
+  }
+  try {
+    const { data, error } = await supabase.rpc('get_leaderboard_with_rank', {
+      p_limit: limit,
+    });
+    if (error) throw new Error(error.message);
+    const parsed = data as LeaderboardRpcResponse;
+    return {
+      entries: Array.isArray(parsed.entries) ? parsed.entries.map(mapRankingRow) : [],
+      callerRank: parsed.callerRank ?? null,
+      totalRanked: Number(parsed.totalRanked ?? 0),
+      rankBonusPct: Number(parsed.rankBonusPct ?? 0),
+    };
+  } catch {
+    return { entries: [], callerRank: null, totalRanked: 0, rankBonusPct: 0 };
+  }
+}
+
+export async function getActiveRankedStool(userId?: string): Promise<RankingEntry | null> {
+  const session = await getCurrentSession();
+  if (supabase && (userId && !userId.startsWith('guest-'))) {
+    const { data, error } = await supabase
+      .from('rankings')
+      .select(
+        'user_id, stool_record_id, username, stool_name, bristol_type, color_variant, health_score, passive_effect_code, passive_effect_value, passive_effect_label_en, passive_effect_label_zh, updated_at',
+      )
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? mapRankingRow(data as RankingRow) : null;
+  }
+
+  if (supabase && session && !userId) {
+    const { data, error } = await supabase
+      .from('rankings')
+      .select(
+        'user_id, stool_record_id, username, stool_name, bristol_type, color_variant, health_score, passive_effect_code, passive_effect_value, passive_effect_label_en, passive_effect_label_zh, updated_at',
+      )
+      .eq('user_id', session.user.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? mapRankingRow(data as RankingRow) : null;
+  }
+
+  const guest = readGuestState();
+  if (!guest) return null;
+  if (userId && guest.profile.id !== userId) return null;
+  return guest.activeRanking;
+}
+
+export async function getStoolHistory(limit = 20): Promise<StoolRecord[]> {
+  const safeLimit = Math.max(1, Math.min(limit, 100));
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase
+      .from('stool_records')
+      .select(
+        'id, user_id, day_number, bristol_type, color_variant, health_score, minigame_stats, meals_summary, af1_triggered, af2_triggered, action_taken, flush_earnings, appraisal_fee, critique_en, critique_zh, passive_effect_code, passive_effect_value, created_at',
+      )
+      .eq('user_id', session.user.id)
+      .order('created_at', { ascending: false })
+      .limit(safeLimit);
+    if (error) throw new Error(error.message);
+    return (data as StoolRecordRow[]).map(mapStoolRecordRow);
+  }
+
+  const guest = readGuestState();
+  return guest ? guest.records.slice(0, safeLimit) : [];
+}
+
+export function subscribeToRankings(onChange: () => void): () => void {
+  if (!supabase) return () => {};
+  const client = supabase;
+  let unsubscribed = false;
+  try {
+    const channel = client
+      .channel(`rankings-live-${Math.random().toString(36).slice(2, 10)}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rankings' },
+        () => {
+          if (!unsubscribed) onChange();
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          // Graceful degradation: UI keeps using standard fetch if WebSocket fails.
+        }
+      });
+
+    return () => {
+      if (unsubscribed) return;
+      unsubscribed = true;
+      void client.removeChannel(channel).catch(() => {});
+    };
+  } catch {
+    return () => {};
+  }
+}
