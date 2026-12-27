@@ -441,14 +441,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [showLeaderboard, showBagModal, showUpgradeModal, phase, profile]);
 
-  // Sync dynamic BGM track with active game phase & day/night state
+  // Sync dynamic BGM track seamlessly across 1.5s intros & active gameplay scenes
   useEffect(() => {
-    if (phase === 'auth' || phase === 'toilet_intro' || appraisalIntro) {
+    if (phase === 'auth') {
       setBgmScene('none');
-    } else if (phase === 'toilet') {
+    } else if (phase === 'toilet_intro' || phase === 'toilet') {
       setBgmScene('toilet');
+    } else if (appraisalIntro || (phase === 'reveal' && revealDecision === 'appraised')) {
+      setBgmScene('appraise');
     } else if (phase === 'reveal') {
-      setBgmScene(revealDecision === 'appraised' ? 'appraise' : 'night');
+      setBgmScene('night');
     } else if (phase === 'wardrobe') {
       setBgmScene('day');
     } else if (phase === 'day') {
