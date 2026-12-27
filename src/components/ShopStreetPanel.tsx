@@ -10,6 +10,7 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
+import { playUiTap } from '../audio/soundEngine';
 import {
   FOOD_STATUSES,
   getEffectiveFoodPrice,
@@ -393,6 +394,7 @@ export function ShopStreetPanel({
                   whiteSpace: 'nowrap',
                 }}
                 onClick={() => {
+                  playUiTap();
                   setCongeeOpen(false);
                   setMenuOpen(true);
                 }}
@@ -564,7 +566,10 @@ export function ShopStreetPanel({
                       className={`food-row ${isSelected ? 'food-row--selected' : ''}`}
                       style={{ opacity: unaffordable ? 0.62 : 1 }}
                       aria-expanded={isSelected}
-                      onClick={() => setSelectedFoodId(isSelected ? null : food.id)}
+                      onClick={() => {
+                        playUiTap();
+                        setSelectedFoodId(isSelected ? null : food.id);
+                      }}
                     >
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>

@@ -55,6 +55,10 @@ export interface I18nStrings {
     openMenu: string;
     ranking: string;
     avatar: string;
+    musicOn: string;
+    musicOff: string;
+    sfxOn: string;
+    sfxOff: string;
   };
   shops: {
     pickShop: string;
@@ -308,6 +312,10 @@ export const I18N: Record<Language, I18nStrings> = {
       openMenu: 'Open Menu',
       ranking: 'Ranking',
       avatar: 'Avatar',
+      musicOn: 'Music: ON',
+      musicOff: 'Music: OFF',
+      sfxOn: 'SFX: ON',
+      sfxOff: 'SFX: OFF',
     },
     shops: {
       pickShop: 'Where to makan today?',
@@ -559,6 +567,10 @@ export const I18N: Record<Language, I18nStrings> = {
       openMenu: '进店点餐',
       ranking: '排行榜',
       avatar: '换装',
+      musicOn: '音乐：开',
+      musicOff: '音乐：关',
+      sfxOn: '音效：开',
+      sfxOff: '音效：关',
     },
     shops: {
       pickShop: '今天想去哪吃？',

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Timer } from 'lucide-react';
+import { playHemorrhoidPain, playPushPulse } from '../audio/soundEngine';
 import { I18N } from '../data/i18n';
 import {
   createInitialGaugeState,
@@ -35,6 +36,8 @@ export function ToiletMinigame({
   const pushBtnRef = useRef<HTMLButtonElement | null>(null);
   const stateRef = useRef<ToiletGaugeState>(gauge);
   const finishedRef = useRef(false);
+  const prevHemRef = useRef(0);
+  const pulseTimerRef = useRef(0);
   const onCompleteRef = useRef(onComplete);
   const onTelemetryRef = useRef(onTelemetry);
 
@@ -51,6 +54,8 @@ export function ToiletMinigame({
     stateRef.current = initial;
     finishedRef.current = false;
     pressedRef.current = false;
+    prevHemRef.current = 0;
+    pulseTimerRef.current = 0;
     setGauge(initial);
 
     let rafId = 0;
@@ -64,6 +69,21 @@ export function ToiletMinigame({
       stateRef.current = nextState;
       setGauge(nextState);
       onTelemetryRef.current(nextState.force, nextState.painPulse > 0.25);
+
+      if (nextState.hemorrhoidCount > prevHemRef.current) {
+        prevHemRef.current = nextState.hemorrhoidCount;
+        playHemorrhoidPain();
+      } else {
+        pulseTimerRef.current = Math.max(0, pulseTimerRef.current - dt);
+        if (pressedRef.current && nextState.painPulse <= 0.1 && pulseTimerRef.current === 0) {
+          const half = nextState.perfectZoneWidth / 2;
+          const lo = Math.max(0, nextState.perfectZoneCenter - half);
+          const hi = Math.min(1, nextState.perfectZoneCenter + half);
+          const z = nextState.force < lo ? 'under' : nextState.force > hi ? 'over' : 'perfect';
+          playPushPulse(z);
+          pulseTimerRef.current = 0.24;
+        }
+      }
 
       if (nextState.completed && !finishedRef.current) {
         finishedRef.current = true;

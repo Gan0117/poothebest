@@ -5,11 +5,14 @@ import {
   LogOut,
   Menu,
   Moon,
+  Music,
   Shirt,
   Sparkles,
   Sun,
   Trophy,
   UserCheck,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { I18N } from '../data/i18n';
@@ -24,6 +27,10 @@ interface TopHudProps {
   bagCount: number;
   bagCapacity: number;
   activeEffect: StoolPassiveEffect | null;
+  bgmEnabled: boolean;
+  sfxEnabled: boolean;
+  onToggleBgm: () => void;
+  onToggleSfx: () => void;
   onToggleLang: () => void;
   onToggleNight: () => void;
   onOpenAvatar: () => void;
@@ -41,6 +48,10 @@ export function TopHud({
   bagCount,
   bagCapacity,
   activeEffect,
+  bgmEnabled,
+  sfxEnabled,
+  onToggleBgm,
+  onToggleSfx,
   onToggleLang,
   onToggleNight,
   onOpenAvatar,
@@ -241,6 +252,28 @@ export function TopHud({
             >
               <Trophy size={16} />
               <span>{t.hud.ranking}</span>
+            </button>
+
+            <div className="settings-menu__divider" aria-hidden="true" />
+
+            <button
+              type="button"
+              role="menuitem"
+              className="settings-menu__item"
+              onClick={onToggleBgm}
+            >
+              <Music size={16} style={{ opacity: bgmEnabled ? 1 : 0.4 }} />
+              <span>{bgmEnabled ? t.hud.musicOn : t.hud.musicOff}</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              className="settings-menu__item"
+              onClick={onToggleSfx}
+            >
+              {sfxEnabled ? <Volume2 size={16} /> : <VolumeX size={16} style={{ opacity: 0.45 }} />}
+              <span>{sfxEnabled ? t.hud.sfxOn : t.hud.sfxOff}</span>
             </button>
 
             <div className="settings-menu__divider" aria-hidden="true" />

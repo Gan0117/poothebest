@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Lock, RotateCcw, ShoppingBag } from 'lucide-react';
+import { playUiTap, playWardrobeEquip } from '../audio/soundEngine';
 import { I18N } from '../data/i18n';
 import {
   getCosmeticId,
@@ -347,6 +348,7 @@ export function AvatarModal({
 
   const updateConfig = (patch: Partial<AvatarConfig>) => {
     setError(null);
+    playWardrobeEquip();
     onPreviewChange(gender, { ...avatarConfig, ...patch });
   };
 
@@ -476,7 +478,10 @@ export function AvatarModal({
             role="tab"
             aria-selected={tab === item.id}
             className={`wardrobe-tab ${tab === item.id ? 'wardrobe-tab--active' : ''}`}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              playUiTap();
+              setTab(item.id);
+            }}
           >
             <span>{item.emoji}</span>
             <span>{item.label}</span>

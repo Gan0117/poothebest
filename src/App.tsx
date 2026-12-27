@@ -1,5 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronLeft, Dices } from 'lucide-react';
+import {
+  getAudioPrefs,
+  playAf1Alarm,
+  playAppraiseCutscene,
+  playAppraiseVerdict,
+  playCoins,
+  playCongee,
+  playContainerSeal,
+  playError,
+  playFlush,
+  playOrderFood,
+  playPoopCutscene,
+  playRevealPop,
+  playShopSwitch,
+  playUiTap,
+  playWardrobeBuy,
+  playWardrobeEquip,
+  setBgmEnabled,
+  setBgmScene,
+  setSfxEnabled,
+} from './audio/soundEngine';
 import { AuthScreen } from './components/AuthScreen';
 import { AvatarModal } from './components/AvatarModal';
 import { BagModal } from './components/BagModal';
@@ -193,6 +214,8 @@ export default function App() {
 
   // Day loop state
   const [isNight, setIsNight] = useState(false);
+  const [bgmEnabled, setBgmEnabledState] = useState(() => getAudioPrefs().bgmEnabled);
+  const [sfxEnabled, setSfxEnabledState] = useState(() => getAudioPrefs().sfxEnabled);
   const [activeShopId, setActiveShopId] = useState<ShopId | null>(null);
   const [transitionDir, setTransitionDir] = useState<-1 | 1>(1);
   const [consumedFoods, setConsumedFoods] = useState<ConsumedFood[]>([]);
@@ -345,6 +368,41 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [showLeaderboard, showBagModal, showUpgradeModal, phase, profile]);
 
+  // Sync dynamic BGM track with active game phase & day/night state
+  useEffect(() => {
+    if (phase === 'auth' || phase === 'toilet_intro' || appraisalIntro) {
+      setBgmScene('none');
+    } else if (phase === 'toilet') {
+      setBgmScene('toilet');
+    } else if (phase === 'reveal') {
+      setBgmScene(revealDecision === 'appraised' ? 'appraise' : 'night');
+    } else if (phase === 'wardrobe') {
+      setBgmScene('day');
+    } else if (phase === 'day') {
+      setBgmScene(isNight ? 'night' : 'day');
+    } else {
+      setBgmScene('none');
+    }
+  }, [phase, isNight, revealDecision, appraisalIntro]);
+
+  const handleToggleBgm = useCallback(() => {
+    setBgmEnabledState((prev) => {
+      const next = !prev;
+      setBgmEnabled(next);
+      playUiTap();
+      return next;
+    });
+  }, []);
+
+  const handleToggleSfx = useCallback(() => {
+    setSfxEnabledState((prev) => {
+      const next = !prev;
+      setSfxEnabled(next);
+      if (next) playUiTap();
+      return next;
+    });
+  }, []);
+
   // 1.5s Pooping Time cutscene transitions smoothly into toilet minigame
   useEffect(() => {
     if (phase !== 'toilet_intro') return;
@@ -473,6 +531,7 @@ export default function App() {
       setPreviewGender(updated.gender);
       setPreviewAvatar(updated.avatarConfig);
       setPhase('day');
+      playWardrobeEquip();
       showToast(lang === 'zh' ? '造型已保存！' : 'Fresh look saved!');
     },
     [lang, showToast],
@@ -487,6 +546,7 @@ export default function App() {
       setPreviewGender(updated.gender);
       setPreviewAvatar(updated.avatarConfig);
       setPhase('day');
+      playWardrobeBuy();
       showToast(lang === 'zh' ? '已购买并换上新穿搭！' : 'Bought & equipped new look!');
     },
     [lang, showToast],
@@ -538,12 +598,14 @@ export default function App() {
 
         if (checkAf1Triggered(nextFoods, activeEffect)) {
           setActiveShopId(null);
+          playAf1Alarm();
           setPhase('af1_alert');
           return;
         }
 
         const nextFull = getEffectiveFullness(nextFoods);
         if (nextFull > Math.max(OVER_EAT_BASE_THRESHOLD, maxFullness)) {
+          playError();
           showToast(
             lang === 'zh'
               ? '🏥 吃撑啦！闹肚子看医生，结算扣 -RM 10'
@@ -552,8 +614,14 @@ export default function App() {
           return;
         }
 
+        if (food.id === FREE_PLAIN_CONGEE.id) {
+          playCongee();
+        } else {
+          playOrderFood();
+        }
         showToast(`${t.shops.tapauDone} (${lang === 'zh' ? food.nameZh : food.nameEn})`);
       } catch (err) {
+        playError();
         showToast(err instanceof Error ? err.message : t.shops.brokeHint);
       } finally {
         setBuyingFood(false);
@@ -578,11 +646,13 @@ export default function App() {
   const handleSelectShop = useCallback((shopId: ShopId | null, dir: -1 | 1 = 1) => {
     setTransitionDir(dir);
     setActiveShopId(shopId);
+    playShopSwitch();
   }, []);
 
   const handleGoToilet = useCallback(
     (forceEmergency = false) => {
       if (!forceEmergency && !canGoToToilet(fullness, maxFullness)) {
+        playError();
         showToast(t.shops.minFullnessHint);
         return;
       }
@@ -590,6 +660,7 @@ export default function App() {
       setIsNight(true);
       setStrainIntensity(0);
       setHemorrhoidFlash(false);
+      playPoopCutscene();
       setPhase('toilet_intro');
     },
     [fullness, maxFullness, showToast, t.shops.minFullnessHint],
@@ -620,6 +691,7 @@ export default function App() {
       setRevealError(null);
       setStrainIntensity(0);
       setHemorrhoidFlash(false);
+      playRevealPop();
       setPhase('reveal');
     },
     [profile, consumedFoods, activeEffect, rankBonusPct],
@@ -650,6 +722,7 @@ export default function App() {
       setProfile(res.profile);
       setSavedRecord(res.record);
       setEvaluation((prev) => (prev ? reconcileEvaluationWithServer(prev, res.record) : prev));
+      playFlush();
       setRevealDecision('flushed');
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : 'Failed to flush stool.');
@@ -667,6 +740,7 @@ export default function App() {
     setRevealBusy(true);
     setRevealError(null);
     setAppraisalIntro(true);
+    playAppraiseCutscene();
     try {
       const [res] = await Promise.all([
         completeDayStool({
@@ -691,6 +765,7 @@ export default function App() {
       setProfile(res.profile);
       setSavedRecord(res.record);
       setEvaluation((prev) => (prev ? reconcileEvaluationWithServer(prev, res.record) : prev));
+      playAppraiseVerdict(res.record.healthScore);
       setRevealDecision('appraised');
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : 'Failed to appraise stool.');
@@ -720,6 +795,7 @@ export default function App() {
     try {
       const res = await sellAppraisedStool(savedRecord.id);
       setProfile(res.profile);
+      playCoins();
       showToast(
         `${t.reveal.soldToast} +RM ${res.record.flushEarnings.toFixed(2)}`,
       );
@@ -746,6 +822,7 @@ export default function App() {
       if (profile && !profile.isGuest) {
         void hydrateRanking(profile.id);
       }
+      playWardrobeBuy();
       showToast(
         lang === 'zh' ? '已上榜并激活被动效果！' : 'Throne claimed & passive buff activated!',
       );
@@ -789,6 +866,7 @@ export default function App() {
       setEvaluation((prev) => (prev ? reconcileEvaluationWithServer(prev, res.record) : prev));
       setBagStools((prev) => [res.record, ...prev.filter((r) => r.id !== res.record.id)]);
       setRevealDecision('stored');
+      playContainerSeal();
       showToast(lang === 'zh' ? '已收进真空无敌保留罐！' : 'Sealed in Super Mega Container!');
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : t.bag.fullHint);
@@ -809,6 +887,7 @@ export default function App() {
       const updated = await saveStoolToBag(savedRecord.id);
       setSavedRecord(updated);
       setBagStools((prev) => [updated, ...prev.filter((r) => r.id !== updated.id)]);
+      playContainerSeal();
       showToast(lang === 'zh' ? '已收藏进真空无敌保留罐！' : 'Saved to Super Mega Container!');
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : t.bag.fullHint);
@@ -822,6 +901,7 @@ export default function App() {
     try {
       const updated = await upgradeBagCapacity();
       setProfile(updated);
+      playCoins();
     } finally {
       setBagUpgrading(false);
     }
@@ -841,6 +921,7 @@ export default function App() {
         const res = await flushBagStool(record.id, earnings);
         setProfile(res.profile);
         setBagStools((prev) => prev.filter((r) => r.id !== record.id));
+        playFlush();
         showToast(
           lang === 'zh'
             ? `哗啦冲掉！入账 +RM ${res.record.flushEarnings.toFixed(2)}`
@@ -861,6 +942,7 @@ export default function App() {
         const res = await appraiseBagStool(record.id, fee);
         setProfile(res.profile);
         setBagStools((prev) => prev.map((r) => (r.id === record.id ? res.record : r)));
+        playAppraiseVerdict(res.record.healthScore);
         showToast(
           lang === 'zh'
             ? `鉴定完成！评分 ${res.record.healthScore}/100`
@@ -903,6 +985,7 @@ export default function App() {
         if (profile && !profile.isGuest) {
           void hydrateRanking(profile.id);
         }
+        playWardrobeBuy();
         showToast(
           lang === 'zh' ? '已挂上榜并激活被动效果！' : 'Equipped & passive buff activated!',
         );
@@ -1063,6 +1146,10 @@ export default function App() {
               bagCount={bagStools.length}
               bagCapacity={profile.bagCapacity}
               activeEffect={activeEffect}
+              bgmEnabled={bgmEnabled}
+              sfxEnabled={sfxEnabled}
+              onToggleBgm={handleToggleBgm}
+              onToggleSfx={handleToggleSfx}
               onToggleLang={handleToggleLang}
               onToggleNight={() => setIsNight((prev) => !prev)}
               onOpenAvatar={handleOpenAvatar}
