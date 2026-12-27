@@ -374,6 +374,7 @@ export function ShopStreetPanel({
               <button
                 type="button"
                 className="pop-btn pop-btn--durian pop-btn--sm pop-btn--pill tabular"
+                style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
                 disabled={buying || isFull}
                 onClick={() =>
                   setSelectedFoodId((prev) =>
