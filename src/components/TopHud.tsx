@@ -54,7 +54,7 @@ export function TopHud({
       {/* Top-Left Sleek Dark-Ink Status Capsule */}
       <div className={`hud-status-capsule ${isNight ? 'hud-status-capsule--night' : ''}`}>
         <span className="hud-day-chip">
-          {t.hud.day} {profile.currentDay}
+          {lang === 'zh' ? `第 ${profile.currentDay} 天` : `DAY ${profile.currentDay}`}
         </span>
         <span className="hud-money-val">RM {profile.money.toFixed(2)}</span>
       </div>
@@ -168,12 +168,12 @@ export function TopHud({
 
         {profile.debuffAf1MaxFullness && (
           <span className="hud-debuff-chip hud-debuff-chip--af1" title={t.hud.debuffAf1}>
-            AF1
+            {lang === 'zh' ? '肠胃弱' : 'Tummy'}
           </span>
         )}
         {profile.debuffAf2Constipation && (
           <span className="hud-debuff-chip hud-debuff-chip--af2" title={t.hud.debuffAf2}>
-            AF2
+            {lang === 'zh' ? '便秘' : 'Constipated'}
           </span>
         )}
       </div>

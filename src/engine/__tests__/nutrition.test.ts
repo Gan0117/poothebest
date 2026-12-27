@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FOOD_STATUSES, getEffectiveFoodPrice, rollShopMenuStatuses } from '../../data/foodStatuses';
-import { getBlindRevealDescription, getBristolInfo } from '../../data/i18n';
+import { getBlindRevealDescription, getBristolInfo, I18N } from '../../data/i18n';
 import { FOODS, FREE_PLAIN_CONGEE, SHOPS, getFoodById, getFoodsByShop } from '../../data/shops';
-import { getPassiveEffectByCode, rollStoolPassiveEffect } from '../../data/stoolEffects';
+import { getPassiveEffectByCode, PASSIVE_EFFECTS, rollStoolPassiveEffect } from '../../data/stoolEffects';
 import type { BristolType, ConsumedFood, MinigameResult, StoolColorVariant } from '../../types/game';
 import {
   AF1_MAX_FULLNESS,
@@ -311,6 +311,31 @@ describe('nutrition & Bristol stool engine', () => {
         expect(desc.en.toLowerCase()).not.toMatch(/bristol|poor|suboptimal|good|gold standard|critical|score/);
         expect(desc.zh).not.toMatch(/布里斯托|偏弱|一般|良好|黄金巅峰|危急|健康分|级/);
       }
+    }
+  });
+
+  it('never leaks internal AF1/AF2 requirement codes or awkward day phrasing in player copy', () => {
+    const collectStrings = (value: unknown, acc: string[] = []): string[] => {
+      if (typeof value === 'string') {
+        acc.push(value);
+      } else if (Array.isArray(value)) {
+        for (const item of value) collectStrings(item, acc);
+      } else if (value && typeof value === 'object') {
+        for (const v of Object.values(value)) collectStrings(v, acc);
+      }
+      return acc;
+    };
+
+    const allCopy = [
+      ...collectStrings(I18N.en),
+      ...collectStrings(I18N.zh),
+      ...collectStrings(PASSIVE_EFFECTS),
+      ...([1, 2, 3, 4, 5, 6, 7] as BristolType[]).flatMap((t) => collectStrings(getBristolInfo(t))),
+    ];
+
+    for (const line of allCopy) {
+      expect(line).not.toMatch(/\bAF[12]\b/i);
+      expect(line).not.toContain('第几天');
     }
   });
 

@@ -658,7 +658,7 @@ export default function App() {
               </div>
               <div className="stack-xs" style={{ alignItems: 'center' }}>
                 <span className="pill pill--cili-solid">
-                  <AlertTriangle size={12} /> AF1 EMERGENCY
+                  <AlertTriangle size={12} /> {lang === 'zh' ? '肠胃紧急警报' : 'TUMMY EMERGENCY'}
                 </span>
                 <h2 style={{ margin: '2px 0 0', color: 'var(--cili-dark)', fontSize: '1.28rem' }}>
                   {t.alerts.af1Title}

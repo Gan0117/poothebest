@@ -173,7 +173,7 @@ export const I18N: Record<Language, I18nStrings> = {
         },
         {
           title: '2. Watch Your Gut',
-          body: 'Over-oily or near-expiry gambles trigger AF1 (forced diarrhea). Skipping fiber brings AF2 constipation tomorrow!',
+          body: 'Over-oily or near-expiry gambles cause sudden stomach upset. Skipping fiber brings constipation tomorrow!',
         },
         {
           title: '3. Hold to Push (6 Seconds)',
@@ -202,7 +202,7 @@ export const I18N: Record<Language, I18nStrings> = {
     },
     shops: {
       pickShop: 'Where to makan today?',
-      backToStreet: 'Back to Street',
+      backToStreet: 'Back Home',
       buyBtn: 'Order',
       congeeBtn: 'Free Plain Congee (RM 0)',
       congeeHint: 'Wallet kosong? One free warm bowl per day keeps you going!',
@@ -217,9 +217,9 @@ export const I18N: Record<Language, I18nStrings> = {
       tapauDone: 'Shiok! Added to your tummy.',
     },
     alerts: {
-      af1Title: 'Aiyo! Stomach Upset (AF1)!',
+      af1Title: 'Aiyo! Tummy Emergency!',
       af1Body: 'Your gut waved the white flag — straight to the jamban! Tomorrow’s fullness cap drops.',
-      af2Title: 'Alamak! Low Fiber (AF2)!',
+      af2Title: 'Alamak! Too Little Fiber!',
       af2Body: 'Not enough greens today. Tomorrow you gotta push extra hard!',
       hemorrhoidTitle: 'WALAO! Butt Pain!',
       hemorrhoidBody: 'Too much force! The green zone just shrank!',
@@ -234,7 +234,7 @@ export const I18N: Record<Language, I18nStrings> = {
       zoneOver: 'OW! Too Hard!',
       hemorrhoidWarning: 'Butt pain! Ease off slightly!',
       timeLeft: 'Left',
-      af2Active: 'AF2 Active: Heavy Resistance!',
+      af2Active: 'Constipated: Heavy Resistance!',
     },
     reveal: {
       title: 'Masterpiece Revealed',
@@ -323,7 +323,7 @@ export const I18N: Record<Language, I18nStrings> = {
         },
         {
           title: '2. 小心肠胃抗议',
-          body: '乱吃临期或爆油爆辣会触发 AF1 拉肚子！菜吃太少明天就会 AF2 便秘要用力。',
+          body: '乱吃临期或爆油爆辣会突然闹肚子！青菜吃太少明天就会便秘要用力。',
         },
         {
           title: '3. 按住用力（6秒挑战）',
@@ -336,7 +336,7 @@ export const I18N: Record<Language, I18nStrings> = {
       ],
     },
     hud: {
-      day: '第几天',
+      day: '天',
       money: 'RM',
       fullness: '饱腹度',
       breakfast: '早餐',
@@ -352,7 +352,7 @@ export const I18N: Record<Language, I18nStrings> = {
     },
     shops: {
       pickShop: '今天想去哪吃？',
-      backToStreet: '回街上',
+      backToStreet: '回家选店',
       buyBtn: '点这份',
       congeeBtn: '免费清粥 (RM 0)',
       congeeHint: '钱包空空？每天限一碗暖心清粥免费管饱！',
@@ -367,9 +367,9 @@ export const I18N: Record<Language, I18nStrings> = {
       tapauDone: '爽！吃进肚子里啦。',
     },
     alerts: {
-      af1Title: '哎哟！拉肚子了 (AF1)！',
+      af1Title: '哎哟！突然闹肚子了！',
       af1Body: '肠胃举白旗了，马上冲去厕所！明天的饱腹上限会下降。',
-      af2Title: '惨了！纤维不够 (AF2)！',
+      af2Title: '惨了！纤维吃太少！',
       af2Body: '今天青菜吃太少，明天拉屎要用吃奶的力气咯！',
       hemorrhoidTitle: '哇老！屁股好痛！',
       hemorrhoidBody: '用力过猛啦，最佳绿区缩水了！',
@@ -384,7 +384,7 @@ export const I18N: Record<Language, I18nStrings> = {
       zoneOver: '痛！太用力！',
       hemorrhoidWarning: '痔疮警告！稍微松一点！',
       timeLeft: '剩余',
-      af2Active: 'AF2 便秘中：阻力变大！',
+      af2Active: '便秘状态：阻力变大！',
     },
     reveal: {
       title: '今日杰作诞生',
@@ -497,8 +497,8 @@ const BRISTOL_TABLE: Record<BristolType, BristolInfo> = {
     type: 6,
     nameEn: 'Mushy Fluffy Chaos',
     nameZh: '蓬松泥巴糊',
-    tierEn: 'Poor (AF1 Risk)',
-    tierZh: '偏稀（小心AF1）',
+    tierEn: 'Loose & Risky',
+    tierZh: '偏稀不适',
     descEn: 'Ragged fluffy mush — spicy, oily, or cheeky bargain hit hard.',
     descZh: '松散糊状，不是太油太辣就是捡到临期刺激了。',
   },

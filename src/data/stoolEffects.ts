@@ -64,9 +64,9 @@ export const PASSIVE_EFFECTS: Record<PassiveEffectCode, StoolPassiveEffect> = {
     code: 'af1_shield',
     value: 1,
     rarity: 'rare',
-    labelEn: 'Gut Shield (AF1)',
+    labelEn: 'Iron Gut Shield',
     labelZh: '铁胃护盾',
-    descEn: 'Lowers stomach upset (AF1) risk from risky or spicy dishes.',
+    descEn: 'Lowers stomach upset risk from risky, oily, or spicy dishes.',
     descZh: '降低临期或爆辣食物引发拉肚子的风险。',
   },
   fiber_boost_10pct: {
