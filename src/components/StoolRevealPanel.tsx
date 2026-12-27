@@ -31,6 +31,7 @@ interface StoolRevealPanelProps {
   isGuest: boolean;
   rankBonusPct: number;
   poorStoolStreak: number;
+  fromBag?: boolean;
   fullnessPenalty: FullnessPenaltyResult;
   activeEffect: StoolPassiveEffect | null;
   currentRanked: RankingEntry | null;
@@ -59,6 +60,7 @@ export function StoolRevealPanel({
   isGuest,
   rankBonusPct,
   poorStoolStreak,
+  fromBag = false,
   fullnessPenalty,
   activeEffect,
   currentRanked,
@@ -308,7 +310,7 @@ export function StoolRevealPanel({
           </div>
         </div>
       )}
-      {evaluation.af1Triggered && (
+      {!fromBag && evaluation.af1Triggered && (
         <div className="inline-alert inline-alert--error">
           <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           <div>
@@ -317,7 +319,7 @@ export function StoolRevealPanel({
           </div>
         </div>
       )}
-      {evaluation.af2Triggered && (
+      {!fromBag && evaluation.af2Triggered && (
         <div className="inline-alert inline-alert--warn">
           <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           <div>
@@ -679,12 +681,16 @@ export function StoolRevealPanel({
             <button
               type="button"
               className="pop-btn pop-btn--durian pop-btn--block tabular"
-              disabled={busy || Boolean(savedRecord?.inBag)}
+              disabled={busy || (Boolean(savedRecord?.inBag) && !fromBag)}
               onClick={onSellToAppraiser}
             >
               <Coins size={16} />
               <span>
-                {t.reveal.sellAppraisedBtn} • +RM {sellAppraisedAmount.toFixed(2)}
+                {fromBag
+                  ? lang === 'zh'
+                    ? `移出罐子并卖给鉴定师 • +RM ${sellAppraisedAmount.toFixed(2)}`
+                    : `Remove & Sell to Appraiser • +RM ${sellAppraisedAmount.toFixed(2)}`
+                  : `${t.reveal.sellAppraisedBtn} • +RM ${sellAppraisedAmount.toFixed(2)}`}
               </span>
             </button>
             <div className="muted" style={{ textAlign: 'center', fontSize: '0.68rem', lineHeight: 1.3 }}>
@@ -697,7 +703,13 @@ export function StoolRevealPanel({
               disabled={busy}
               onClick={onNextDay}
             >
-              {lang === 'zh' ? '保留当前 & 迎接新一天' : 'Keep Current & Next Day'}
+              {fromBag
+                ? lang === 'zh'
+                  ? '回到家里'
+                  : 'Return Home'
+                : lang === 'zh'
+                  ? '保留当前 & 迎接新一天'
+                  : 'Keep Current & Next Day'}
             </button>
           </div>
         </div>

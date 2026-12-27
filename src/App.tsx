@@ -33,7 +33,7 @@ import { TopHud } from './components/TopHud';
 import { I18N } from './data/i18n';
 import { FREE_PLAIN_CONGEE } from './data/shops';
 import { getPassiveEffectByCode } from './data/stoolEffects';
-import { resolveStoolArchetype } from './data/stoolStatuses';
+import { pickStoolCritique, resolveStoolArchetype } from './data/stoolStatuses';
 import {
   aggregateNutrition,
   canGoToToilet,
@@ -48,6 +48,7 @@ import {
   getMaxFullness,
   hasEatenCongeeToday,
   OVER_EAT_BASE_THRESHOLD,
+  type FullnessPenaltyResult,
 } from './engine/nutrition';
 import { StageCanvas, type SceneMode } from './scene/StageCanvas';
 import {
@@ -143,6 +144,77 @@ const DEFAULT_AVATAR: AvatarConfig = {
   shoeColor: '#3A2416',
 };
 
+const NO_FULLNESS_PENALTY: FullnessPenaltyResult = {
+  kind: 'none',
+  amountRm: 0,
+  fullness: 0,
+  threshold: 100,
+};
+
+function buildEvaluationFromRecord(
+  record: StoolRecord,
+  rankBonusPct: number,
+  activeEffect: StoolPassiveEffect | null,
+  poorStoolStreak: number,
+): StoolEvaluation {
+  const metrics = computeStoolMetrics(
+    aggregateNutrition(record.mealsSummary),
+    record.bristolType,
+  );
+  const archetype = resolveStoolArchetype({
+    bristolType: record.bristolType,
+    colorVariant: record.colorVariant,
+    healthScore: record.healthScore,
+    af1Triggered: record.af1Triggered,
+    af2Triggered: record.af2Triggered,
+    hemorrhoidCount: record.minigameStats?.hemorrhoidCount,
+    hemorrhoidTriggered: record.minigameStats?.hemorrhoidTriggered,
+    mealsSummary: record.mealsSummary,
+    metrics,
+  });
+  const fallbackCritique = pickStoolCritique(
+    archetype.id,
+    record.dayNumber * 97 + record.healthScore * 7 + record.bristolType * 19,
+    metrics,
+  );
+  const passiveEffect = getPassiveEffectByCode(record.passiveEffectCode);
+  return {
+    bristolType: record.bristolType,
+    colorVariant: record.colorVariant,
+    healthScore: record.healthScore,
+    metrics,
+    archetypeId: archetype.id,
+    archetypeEmoji: archetype.emoji,
+    archetypeBadgeColor: archetype.badgeColor,
+    archetypeBadgeEn: archetype.badgeEn,
+    archetypeBadgeZh: archetype.badgeZh,
+    archetypeTaglineEn: archetype.taglineEn,
+    archetypeTaglineZh: archetype.taglineZh,
+    stoolNameEn: archetype.nameEn,
+    stoolNameZh: archetype.nameZh,
+    critiqueEn: record.critiqueEn || fallbackCritique.en,
+    critiqueZh: record.critiqueZh || fallbackCritique.zh,
+    af1Triggered: record.af1Triggered,
+    af2Triggered: record.af2Triggered,
+    flushBaseEarnings: computeFlushEarnings(
+      record.bristolType,
+      record.healthScore,
+      rankBonusPct,
+      activeEffect,
+      poorStoolStreak,
+    ),
+    appraisalFee: record.appraisalFee || getAppraisalFee(activeEffect),
+    passiveEffect,
+    hasSteam: record.colorVariant === 'red' || record.bristolType >= 6,
+    hasFlies:
+      record.bristolType === 1 ||
+      record.bristolType >= 6 ||
+      record.af1Triggered ||
+      record.healthScore < 35,
+    hasSparkles: record.bristolType === 4 && record.healthScore >= 85,
+  };
+}
+
 function reconcileEvaluationWithServer(
   baseEval: StoolEvaluation,
   record: StoolRecord,
@@ -237,6 +309,7 @@ export default function App() {
   const [savedRecord, setSavedRecord] = useState<StoolRecord | null>(null);
   const [revealBusy, setRevealBusy] = useState(false);
   const [appraisalIntro, setAppraisalIntro] = useState(false);
+  const [revealFromBag, setRevealFromBag] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
 
   // Super Mega Container (bag) state
@@ -775,8 +848,10 @@ export default function App() {
     }
   }, [profile, evaluation, minigameResult, consumedFoods, revealBusy, t.reveal.cannotAffordAppraise]);
 
-  const handleNextDay = useCallback(() => {
-    setConsumedFoods([]);
+  const handleFinishReveal = useCallback(() => {
+    if (!revealFromBag) {
+      setConsumedFoods([]);
+    }
     setActiveShopId(null);
     setIsNight(false);
     setMinigameResult(null);
@@ -784,28 +859,34 @@ export default function App() {
     setSavedRecord(null);
     setRevealDecision('pending');
     setAppraisalIntro(false);
+    setRevealFromBag(false);
     setRevealError(null);
     setPhase('day');
-  }, []);
+  }, [revealFromBag]);
 
   const handleSellToAppraiser = useCallback(async () => {
-    if (!savedRecord || revealBusy || savedRecord.inBag) return;
+    if (!savedRecord || revealBusy) return;
+    if (savedRecord.inBag && !revealFromBag) return;
     setRevealBusy(true);
     setRevealError(null);
     try {
+      if (revealFromBag && savedRecord.inBag) {
+        await removeStoolFromBag(savedRecord.id);
+        setBagStools((prev) => prev.filter((r) => r.id !== savedRecord.id));
+      }
       const res = await sellAppraisedStool(savedRecord.id);
       setProfile(res.profile);
       playCoins();
       showToast(
         `${t.reveal.soldToast} +RM ${res.record.flushEarnings.toFixed(2)}`,
       );
-      handleNextDay();
+      handleFinishReveal();
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : 'Could not sell stool.');
     } finally {
       setRevealBusy(false);
     }
-  }, [savedRecord, revealBusy, t.reveal.soldToast, showToast, handleNextDay]);
+  }, [savedRecord, revealBusy, revealFromBag, t.reveal.soldToast, showToast, handleFinishReveal]);
 
   const handleEquipRanked = useCallback(async () => {
     if (!savedRecord || !evaluation || revealBusy) return;
@@ -826,13 +907,13 @@ export default function App() {
       showToast(
         lang === 'zh' ? '已上榜并激活被动效果！' : 'Throne claimed & passive buff activated!',
       );
-      handleNextDay();
+      handleFinishReveal();
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : 'Could not place on ranking.');
     } finally {
       setRevealBusy(false);
     }
-  }, [savedRecord, evaluation, revealBusy, lang, profile, hydrateRanking, showToast, handleNextDay]);
+  }, [savedRecord, evaluation, revealBusy, lang, profile, hydrateRanking, showToast, handleFinishReveal]);
 
   const handleStoreInBag = useCallback(async () => {
     if (!profile || !evaluation || !minigameResult || revealBusy) return;
@@ -936,23 +1017,66 @@ export default function App() {
 
   const handleAppraiseBagStool = useCallback(
     async (record: StoolRecord) => {
+      if (!profile) return;
+      const fee = getAppraisalFee(activeEffect);
+      if (profile.money < fee) {
+        playError();
+        showToast(t.reveal.cannotAffordAppraise);
+        return;
+      }
       setBagBusyId(record.id);
+      setShowBagModal(false);
+      setEvaluation(
+        buildEvaluationFromRecord(record, rankBonusPct, activeEffect, profile.poorStoolStreak),
+      );
+      setMinigameResult(record.minigameStats);
+      setSavedRecord(record);
+      setRevealFromBag(true);
+      setRevealDecision('pending');
+      setRevealError(null);
+      setActiveShopId(null);
+      setIsNight(true);
+      setPhase('reveal');
+      setAppraisalIntro(true);
+      setRevealBusy(true);
+      playAppraiseCutscene();
+
       try {
-        const fee = getAppraisalFee(activeEffect);
-        const res = await appraiseBagStool(record.id, fee);
+        const [res] = await Promise.all([
+          appraiseBagStool(record.id, fee),
+          sleep(1500),
+        ]);
         setProfile(res.profile);
         setBagStools((prev) => prev.map((r) => (r.id === record.id ? res.record : r)));
-        playAppraiseVerdict(res.record.healthScore);
-        showToast(
-          lang === 'zh'
-            ? `鉴定完成！评分 ${res.record.healthScore}/100`
-            : `Appraised! Score ${res.record.healthScore}/100`,
+        setSavedRecord(res.record);
+        setEvaluation(
+          buildEvaluationFromRecord(
+            res.record,
+            rankBonusPct,
+            activeEffect,
+            res.profile.poorStoolStreak,
+          ),
         );
+        setRevealDecision('appraised');
+        playAppraiseVerdict(res.record.healthScore);
+      } catch (err) {
+        playError();
+        setPhase('day');
+        setIsNight(false);
+        setRevealFromBag(false);
+        setMinigameResult(null);
+        setEvaluation(null);
+        setSavedRecord(null);
+        setShowBagModal(true);
+        showToast(err instanceof Error ? err.message : t.reveal.cannotAffordAppraise);
+        throw err;
       } finally {
+        setAppraisalIntro(false);
+        setRevealBusy(false);
         setBagBusyId(null);
       }
     },
-    [activeEffect, lang, showToast],
+    [profile, activeEffect, rankBonusPct, showToast, t.reveal.cannotAffordAppraise],
   );
 
   const handleEquipBagStool = useCallback(
@@ -1237,12 +1361,17 @@ export default function App() {
                     money={profile.money}
                     isGuest={profile.isGuest}
                     rankBonusPct={rankBonusPct}
-                    poorStoolStreak={revealStartStreak}
-                    fullnessPenalty={getFullnessPenalty(
-                      getEffectiveFullness(consumedFoods),
-                      maxFullness,
-                      evaluation.af1Triggered,
-                    )}
+                    poorStoolStreak={revealFromBag ? 0 : revealStartStreak}
+                    fromBag={revealFromBag}
+                    fullnessPenalty={
+                      revealFromBag
+                        ? NO_FULLNESS_PENALTY
+                        : getFullnessPenalty(
+                            getEffectiveFullness(consumedFoods),
+                            maxFullness,
+                            evaluation.af1Triggered,
+                          )
+                    }
                     activeEffect={activeEffect}
                     currentRanked={activeRankedStool}
                     bagCount={bagStools.length}
@@ -1258,7 +1387,7 @@ export default function App() {
                     onSaveAppraisedToBag={handleSaveAppraisedToBag}
                     onEquipRanked={handleEquipRanked}
                     onSellToAppraiser={handleSellToAppraiser}
-                    onNextDay={handleNextDay}
+                    onNextDay={handleFinishReveal}
                     onOpenUpgrade={handleOpenUpgrade}
                   />
                 ) : null}
