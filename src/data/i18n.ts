@@ -48,6 +48,11 @@ export interface I18nStrings {
     debuffAf2: string;
     poorStreakLabel: string;
     goToilet: string;
+    poopingTime: string;
+    menu: string;
+    homeTitle: string;
+    swipeHint: string;
+    openMenu: string;
     ranking: string;
     avatar: string;
   };
@@ -266,6 +271,11 @@ export const I18N: Record<Language, I18nStrings> = {
       debuffAf2: 'Constipated (Harder Push Today)',
       poorStreakLabel: 'Poor Streak',
       goToilet: 'Go Toilet',
+      poopingTime: 'Pooping Time!',
+      menu: 'Menu',
+      homeTitle: 'Home NO. 28',
+      swipeHint: 'Swipe or tap arrows to explore shops',
+      openMenu: 'Open Menu',
       ranking: 'Ranking',
       avatar: 'Avatar',
     },
@@ -482,6 +492,11 @@ export const I18N: Record<Language, I18nStrings> = {
       debuffAf2: '便秘警告（今晚要更用力）',
       poorStreakLabel: '连拉不好',
       goToilet: '去拉屎',
+      poopingTime: '狂暴时间!',
+      menu: '菜单',
+      homeTitle: '我家 NO. 28',
+      swipeHint: '左右滑动或点箭头逛街',
+      openMenu: '进店点餐',
       ranking: '排行榜',
       avatar: '换装',
     },

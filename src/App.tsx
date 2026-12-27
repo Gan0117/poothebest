@@ -51,7 +51,6 @@ import type {
   FoodStatusId,
   Gender,
   Language,
-  MealSlot,
   MinigameResult,
   PlayerProfile,
   RankingEntry,
@@ -75,12 +74,6 @@ const DEFAULT_AVATAR: AvatarConfig = {
   shoeStyle: 'sneakers',
   shoeColor: '#3A2416',
 };
-
-function deriveMealSlot(meals: ConsumedFood[]): MealSlot {
-  if (meals.length <= 0) return 'breakfast';
-  if (meals.length === 1) return 'lunch';
-  return 'dinner';
-}
 
 function reconcileEvaluationWithServer(
   baseEval: StoolEvaluation,
@@ -153,7 +146,6 @@ export default function App() {
 
   // Day loop state
   const [isNight, setIsNight] = useState(false);
-  const [mealSlot, setMealSlot] = useState<MealSlot>('breakfast');
   const [activeShopId, setActiveShopId] = useState<ShopId | null>(null);
   const [consumedFoods, setConsumedFoods] = useState<ConsumedFood[]>([]);
   const [buyingFood, setBuyingFood] = useState(false);
@@ -263,7 +255,6 @@ export default function App() {
           setPreviewGender(existing.gender);
           setPreviewAvatar(existing.avatarConfig);
           setConsumedFoods(restoredMeals);
-          setMealSlot(deriveMealSlot(restoredMeals));
           setShowOnboarding(!existing.onboardingCompleted);
           setPhase(
             restoredMeals.length > 0 && checkAf1Triggered(restoredMeals) ? 'af1_alert' : 'day',
@@ -310,7 +301,6 @@ export default function App() {
       setShowOnboarding(!nextProfile.onboardingCompleted);
       setActiveShopId(null);
       setConsumedFoods(restoredMeals);
-      setMealSlot(deriveMealSlot(restoredMeals));
       setIsNight(false);
       setMinigameResult(null);
       setEvaluation(null);
@@ -432,7 +422,7 @@ export default function App() {
 
       setBuyingFood(true);
       try {
-        const updatedProfile = await buyFood(food.id, statusId, mealSlot);
+        const updatedProfile = await buyFood(food.id, statusId, 'breakfast');
         const nextFoods = updatedProfile.dailyMeals;
         setProfile(updatedProfile);
         setConsumedFoods(nextFoods);
@@ -444,7 +434,6 @@ export default function App() {
         }
 
         showToast(`${t.shops.tapauDone} (${lang === 'zh' ? food.nameZh : food.nameEn})`);
-        setMealSlot(deriveMealSlot(nextFoods));
       } catch (err) {
         showToast(err instanceof Error ? err.message : t.shops.brokeHint);
       } finally {
@@ -456,7 +445,6 @@ export default function App() {
       buyingFood,
       fullness,
       maxFullness,
-      mealSlot,
       consumedFoods,
       activeEffect,
       lang,
@@ -586,7 +574,6 @@ export default function App() {
   const handleNextDay = useCallback(() => {
     setConsumedFoods([]);
     setActiveShopId(null);
-    setMealSlot('breakfast');
     setIsNight(false);
     setMinigameResult(null);
     setEvaluation(null);
@@ -802,14 +789,16 @@ export default function App() {
   const stageGender = showAvatarModal ? previewGender : profile?.gender ?? authGender;
   const stageAvatar = showAvatarModal ? previewAvatar : profile?.avatarConfig ?? avatarConfig;
 
+  const isFullScreenDay = phase === 'day' && Boolean(profile) && !booting;
+
   return (
     <div className="app-viewport">
       <main className="app-shell">
-        {/* 3D Stage Zone */}
+        {/* 3D Stage Zone (Full-Screen during daytime exploration) */}
         <section
-          className={`stage-zone ${effectiveIsNight ? 'stage-zone--night' : ''} ${
-            hemorrhoidFlash ? 'stage-zone--pain' : ''
-          }`}
+          className={`stage-zone ${isFullScreenDay ? 'stage-zone--fullscreen' : ''} ${
+            effectiveIsNight ? 'stage-zone--night' : ''
+          } ${hemorrhoidFlash ? 'stage-zone--pain' : ''}`}
           aria-label="PooTheBest 3D stage"
         >
           <StageCanvas
@@ -851,8 +840,6 @@ export default function App() {
               lang={lang}
               isNight={effectiveIsNight}
               canToggleDayNight={phase === 'day'}
-              fullness={fullness}
-              maxFullness={maxFullness}
               bagCount={bagStools.length}
               bagCapacity={profile.bagCapacity}
               activeEffect={activeEffect}
@@ -865,86 +852,88 @@ export default function App() {
               onOpenUpgrade={handleOpenUpgrade}
             />
           )}
+
+          {isFullScreenDay && profile && (
+            <ShopStreetPanel
+              lang={lang}
+              currentDay={profile.currentDay}
+              money={profile.money}
+              fullness={fullness}
+              maxFullness={maxFullness}
+              activeShopId={activeShopId}
+              consumedFoods={consumedFoods}
+              buying={buyingFood}
+              onSelectShop={setActiveShopId}
+              onBuyFood={handleBuyFood}
+              onGoToilet={() => handleGoToilet(false)}
+            />
+          )}
         </section>
 
-        {/* Overlapping Porcelain Cloud Bottom Sheet */}
-        <section className="panel-zone">
-          <div className="sheet-grab-bar" aria-hidden="true">
-            <span className="sheet-grab-pill" />
-          </div>
+        {/* Bottom Sheet (only shown in Auth, Toilet Minigame, and Reveal/Appraisal phases) */}
+        {!isFullScreenDay && (
+          <section className="panel-zone">
+            <div className="sheet-grab-bar" aria-hidden="true">
+              <span className="sheet-grab-pill" />
+            </div>
 
-          <div className="panel-scroll">
-            {booting ? (
-              <div
-                className="bento-card row-center"
-                style={{ justifyContent: 'center', padding: 28, marginTop: 12 }}
-              >
-                <span className="spinner" />
-                <strong className="font-display">{t.loading}</strong>
-              </div>
-            ) : phase === 'auth' ? (
-              <AuthScreen
-                mode="full"
-                lang={lang}
-                gender={authGender}
-                avatarConfig={avatarConfig}
-                initialError={authUrlError}
-                onLangChange={setLang}
-                onGenderChange={setAuthGender}
-                onAuthenticated={handleAuthenticated}
-              />
-            ) : phase === 'day' && profile ? (
-              <ShopStreetPanel
-                lang={lang}
-                currentDay={profile.currentDay}
-                money={profile.money}
-                fullness={fullness}
-                maxFullness={maxFullness}
-                mealSlot={mealSlot}
-                activeShopId={activeShopId}
-                consumedFoods={consumedFoods}
-                buying={buyingFood}
-                onMealSlotChange={setMealSlot}
-                onSelectShop={setActiveShopId}
-                onBuyFood={handleBuyFood}
-                onGoToilet={() => handleGoToilet(false)}
-              />
-            ) : phase === 'toilet' && profile ? (
-              <ToiletMinigame
-                lang={lang}
-                hasAf2Debuff={profile.debuffAf2Constipation}
-                activeEffect={activeEffect}
-                onTelemetry={handleTelemetry}
-                onComplete={handleToiletComplete}
-              />
-            ) : phase === 'reveal' && profile && evaluation && minigameResult ? (
-              <StoolRevealPanel
-                lang={lang}
-                evaluation={evaluation}
-                minigameResult={minigameResult}
-                money={profile.money}
-                isGuest={profile.isGuest}
-                rankBonusPct={rankBonusPct}
-                poorStoolStreak={revealStartStreak}
-                activeEffect={activeEffect}
-                currentRanked={activeRankedStool}
-                bagCount={bagStools.length}
-                bagCapacity={profile.bagCapacity}
-                decision={revealDecision}
-                savedRecord={savedRecord}
-                busy={revealBusy}
-                error={revealError}
-                onFlush={handleFlush}
-                onAppraise={handleAppraise}
-                onStoreInBag={handleStoreInBag}
-                onSaveAppraisedToBag={handleSaveAppraisedToBag}
-                onEquipRanked={handleEquipRanked}
-                onNextDay={handleNextDay}
-                onOpenUpgrade={handleOpenUpgrade}
-              />
-            ) : null}
-          </div>
-        </section>
+            <div className="panel-scroll">
+              {booting ? (
+                <div
+                  className="bento-card row-center"
+                  style={{ justifyContent: 'center', padding: 28, marginTop: 12 }}
+                >
+                  <span className="spinner" />
+                  <strong className="font-display">{t.loading}</strong>
+                </div>
+              ) : phase === 'auth' ? (
+                <AuthScreen
+                  mode="full"
+                  lang={lang}
+                  gender={authGender}
+                  avatarConfig={avatarConfig}
+                  initialError={authUrlError}
+                  onLangChange={setLang}
+                  onGenderChange={setAuthGender}
+                  onAuthenticated={handleAuthenticated}
+                />
+              ) : phase === 'toilet' && profile ? (
+                <ToiletMinigame
+                  lang={lang}
+                  hasAf2Debuff={profile.debuffAf2Constipation}
+                  activeEffect={activeEffect}
+                  onTelemetry={handleTelemetry}
+                  onComplete={handleToiletComplete}
+                />
+              ) : phase === 'reveal' && profile && evaluation && minigameResult ? (
+                <StoolRevealPanel
+                  lang={lang}
+                  evaluation={evaluation}
+                  minigameResult={minigameResult}
+                  money={profile.money}
+                  isGuest={profile.isGuest}
+                  rankBonusPct={rankBonusPct}
+                  poorStoolStreak={revealStartStreak}
+                  activeEffect={activeEffect}
+                  currentRanked={activeRankedStool}
+                  bagCount={bagStools.length}
+                  bagCapacity={profile.bagCapacity}
+                  decision={revealDecision}
+                  savedRecord={savedRecord}
+                  busy={revealBusy}
+                  error={revealError}
+                  onFlush={handleFlush}
+                  onAppraise={handleAppraise}
+                  onStoreInBag={handleStoreInBag}
+                  onSaveAppraisedToBag={handleSaveAppraisedToBag}
+                  onEquipRanked={handleEquipRanked}
+                  onNextDay={handleNextDay}
+                  onOpenUpgrade={handleOpenUpgrade}
+                />
+              ) : null}
+            </div>
+          </section>
+        )}
 
         {/* AF1 Emergency Alert Modal */}
         {phase === 'af1_alert' && (

@@ -29,8 +29,8 @@ interface CameraPreset {
 
 const CAMERA_PRESETS: Record<SceneMode, CameraPreset> = {
   auth: { pos: [0.45, 2.35, 6.7], look: [0, 1.88, -0.4], portraitPullback: 1.38 },
-  street: { pos: [0.15, 2.55, 7.6], look: [0.05, 1.65, -0.8], portraitPullback: 1.35 },
-  shop: { pos: [-0.35, 2.15, 5.4], look: [0.15, 1.95, -0.9], portraitPullback: 1.28 },
+  street: { pos: [0.05, 2.25, 6.8], look: [0.0, 1.55, -0.75], portraitPullback: 1.52 },
+  shop: { pos: [-0.15, 2.05, 5.8], look: [0.05, 1.72, -0.85], portraitPullback: 1.48 },
   toilet: { pos: [0.75, 1.85, 3.65], look: [0.0, 0.98, -0.25], portraitPullback: 1.25 },
   reveal: { pos: [0.25, 1.95, 3.85], look: [0.0, 1.0, 0.0], portraitPullback: 1.22 },
   appraise: { pos: [0.45, 2.1, 5.45], look: [0.32, 1.32, 0.05], portraitPullback: 1.38 },
@@ -67,11 +67,13 @@ export function StageCanvas({
   // Live prop refs consumed inside the requestAnimationFrame loop without re-creating WebGL.
   const modeRef = useRef<SceneMode>(mode);
   const nightRef = useRef<boolean>(isNight);
+  const shopRef = useRef<ShopId | null>(activeShopId ?? null);
   const strainRef = useRef<number>(strainIntensity);
   const hemorrhoidRef = useRef<boolean>(hemorrhoidFlash);
 
   modeRef.current = mode;
   nightRef.current = isNight;
+  shopRef.current = activeShopId ?? null;
   strainRef.current = strainIntensity;
   hemorrhoidRef.current = hemorrhoidFlash;
 
@@ -181,6 +183,7 @@ export function StageCanvas({
     let lastTime = performance.now();
     let elapsed = 0;
     let prevMode: SceneMode = modeRef.current;
+    let prevShop: ShopId | null = shopRef.current;
     let walkAnimTimer = 0;
     let revealAnimTimer = 0;
 
@@ -201,24 +204,29 @@ export function StageCanvas({
       const curNight = nightRef.current;
       const lerpAlpha = 1 - Math.exp(-5.5 * dt);
 
-      // Playful walk-in arrival hop when heading from Home ('street') into a chosen shop.
-      if (curMode === 'shop' && prevMode !== 'shop') {
-        walkAnimTimer = 0.45;
+      // Playful walk-in arrival hop when heading from Home ('street') or switching shops.
+      const curShop = shopRef.current;
+      if (curMode === 'shop' && (prevMode !== 'shop' || curShop !== prevShop)) {
+        walkAnimTimer = 0.42;
       }
       if (curMode === 'reveal' && prevMode !== 'reveal') {
         revealAnimTimer = 1.6;
       }
       prevMode = curMode;
+      prevShop = curShop;
       walkAnimTimer = Math.max(0, walkAnimTimer - dt);
       revealAnimTimer = Math.max(0, revealAnimTimer - dt);
 
       // Update environment visibility & subtle cloud drift.
       env.update(elapsed);
 
-      // Smooth camera transition with portrait aspect pullback so mobile stays well-framed.
+      // Smooth camera transition with tall-portrait aspect pullback for modern phones (9:16..20:9).
       const preset = CAMERA_PRESETS[curMode];
       const aspect = camera.aspect || 1;
-      const pull = aspect < 0.78 ? preset.portraitPullback : 1;
+      const pull =
+        aspect < 0.78
+          ? preset.portraitPullback * Math.min(1.22, Math.max(1, 0.56 / Math.max(aspect, 0.42)))
+          : 1;
       const revealP =
         curMode === 'reveal' && revealAnimTimer > 0 ? 1 - revealAnimTimer / 1.6 : 1;
       const revealCamPull = curMode === 'reveal' && revealAnimTimer > 0 ? (1 - revealP) * 0.85 : 0;

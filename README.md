@@ -89,6 +89,7 @@ The app supports **Continue with Google** via Supabase Auth (PKCE flow). To acti
 - [`requirement.md`](requirement.md) — Locked v1.0 product specification
 - [`agents.md`](agents.md) — PM & subagent operating roster
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — Atomic Conventional Commits & hygiene rules
+- [`docs/PLAY_STORE_RELEASE.md`](docs/PLAY_STORE_RELEASE.md) — Google Play Store packaging, Data Safety, IARC & legal templates
 - [`supabase/migrations/`](supabase/migrations/) — Ordered Postgres schema, RLS, container, and hardening migrations
 
 ---
