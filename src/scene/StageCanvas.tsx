@@ -426,9 +426,14 @@ export function StageCanvas({
     gender,
     avatarConfig.hairStyle,
     avatarConfig.hairColor,
+    avatarConfig.topStyle,
     avatarConfig.topColor,
+    avatarConfig.bottomStyle,
     avatarConfig.bottomColor,
     avatarConfig.accessory,
+    avatarConfig.gear,
+    avatarConfig.shoeStyle,
+    avatarConfig.shoeColor,
   ]);
 
   // Rebuild 3D Bristol stool cleanly whenever visual stool evaluation attributes change.

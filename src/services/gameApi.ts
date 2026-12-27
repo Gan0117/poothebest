@@ -29,9 +29,14 @@ const OAUTH_PREFS_STORAGE_KEY = 'poothebest_pending_oauth_prefs';
 const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   hairStyle: 'short',
   hairColor: '#2B1B12',
+  topStyle: 'tshirt',
   topColor: '#38B75D',
+  bottomStyle: 'shorts',
   bottomColor: '#3A4F7A',
   accessory: 'none',
+  gear: 'none',
+  shoeStyle: 'sneakers',
+  shoeColor: '#3A2416',
 };
 
 interface GuestState {

@@ -63,9 +63,14 @@ type GamePhase = 'auth' | 'day' | 'af1_alert' | 'toilet' | 'reveal';
 const DEFAULT_AVATAR: AvatarConfig = {
   hairStyle: 'short',
   hairColor: '#2B1B12',
+  topStyle: 'tshirt',
   topColor: '#38B75D',
+  bottomStyle: 'shorts',
   bottomColor: '#3A4F7A',
   accessory: 'none',
+  gear: 'none',
+  shoeStyle: 'sneakers',
+  shoeColor: '#3A2416',
 };
 
 function deriveMealSlot(meals: ConsumedFood[]): MealSlot {

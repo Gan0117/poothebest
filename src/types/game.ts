@@ -52,12 +52,31 @@ export type PassiveEffectCode =
   | 'fiber_boost_10pct'
   | 'max_fullness_plus_10';
 
+export type AvatarTopStyle = 'tshirt' | 'hoodie' | 'batik' | 'baju_kurung' | 'jacket' | 'apron';
+export type AvatarBottomStyle = 'shorts' | 'pants' | 'skirt' | 'sarong';
+export type AvatarAccessory =
+  | 'none'
+  | 'cap'
+  | 'glasses'
+  | 'sunglasses'
+  | 'tudung'
+  | 'songkok'
+  | 'headphones'
+  | 'crown';
+export type AvatarGear = 'none' | 'backpack' | 'crossbody' | 'scarf';
+export type AvatarShoeStyle = 'sneakers' | 'sandals' | 'boots';
+
 export interface AvatarConfig {
   hairStyle: 'short' | 'bob' | 'curly' | 'bun';
   hairColor: string;
+  topStyle?: AvatarTopStyle;
   topColor: string;
+  bottomStyle?: AvatarBottomStyle;
   bottomColor: string;
-  accessory: 'none' | 'cap' | 'glasses' | 'tudung';
+  accessory: AvatarAccessory;
+  gear?: AvatarGear;
+  shoeStyle?: AvatarShoeStyle;
+  shoeColor?: string;
 }
 
 export interface NutritionProfile {

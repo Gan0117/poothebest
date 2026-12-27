@@ -123,15 +123,58 @@ export interface I18nStrings {
   };
   avatar: {
     title: string;
+    tabOutfit: string;
+    tabGear: string;
+    tabLook: string;
+    randomizeBtn: string;
     genderLabel: string;
     male: string;
     female: string;
     hairStyle: string;
     hairColor: string;
+    topStyle: string;
+    topStyles: {
+      tshirt: string;
+      hoodie: string;
+      batik: string;
+      baju_kurung: string;
+      jacket: string;
+      apron: string;
+    };
     topColor: string;
+    bottomStyle: string;
+    bottomStyles: {
+      shorts: string;
+      pants: string;
+      skirt: string;
+      sarong: string;
+    };
     bottomColor: string;
     accessory: string;
-    accessories: { none: string; cap: string; glasses: string; tudung: string };
+    accessories: {
+      none: string;
+      cap: string;
+      glasses: string;
+      sunglasses: string;
+      tudung: string;
+      songkok: string;
+      headphones: string;
+      crown: string;
+    };
+    gearLabel: string;
+    gears: {
+      none: string;
+      backpack: string;
+      crossbody: string;
+      scarf: string;
+    };
+    shoeStyle: string;
+    shoeStyles: {
+      sneakers: string;
+      sandals: string;
+      boots: string;
+    };
+    shoeColor: string;
     saveBtn: string;
   };
   bag: {
@@ -296,15 +339,58 @@ export const I18N: Record<Language, I18nStrings> = {
     },
     avatar: {
       title: 'Chibi Wardrobe',
+      tabOutfit: 'Outfit',
+      tabGear: 'Gear',
+      tabLook: 'Look',
+      randomizeBtn: 'Random',
       genderLabel: 'Gender',
       male: 'Male',
       female: 'Female',
       hairStyle: 'Hair Style',
       hairColor: 'Hair Color',
-      topColor: 'Top',
-      bottomColor: 'Bottom',
-      accessory: 'Accessory',
-      accessories: { none: 'None', cap: 'Cap', glasses: 'Glasses', tudung: 'Tudung' },
+      topStyle: 'Top Style',
+      topStyles: {
+        tshirt: 'T-Shirt',
+        hoodie: 'Hoodie',
+        batik: 'Batik',
+        baju_kurung: 'Baju Kurung',
+        jacket: 'Jacket',
+        apron: 'Apron',
+      },
+      topColor: 'Top Color',
+      bottomStyle: 'Bottom Style',
+      bottomStyles: {
+        shorts: 'Shorts',
+        pants: 'Pants',
+        skirt: 'Skirt',
+        sarong: 'Sarong',
+      },
+      bottomColor: 'Bottom Color',
+      accessory: 'Head / Face',
+      accessories: {
+        none: 'None',
+        cap: 'Cap',
+        glasses: 'Glasses',
+        sunglasses: 'Shades',
+        tudung: 'Tudung',
+        songkok: 'Songkok',
+        headphones: 'Phones',
+        crown: 'Crown',
+      },
+      gearLabel: 'Bag / Neck',
+      gears: {
+        none: 'None',
+        backpack: 'Backpack',
+        crossbody: 'Sling Bag',
+        scarf: 'Scarf',
+      },
+      shoeStyle: 'Footwear',
+      shoeStyles: {
+        sneakers: 'Sneakers',
+        sandals: 'Selipar',
+        boots: 'Boots',
+      },
+      shoeColor: 'Shoe Color',
       saveBtn: 'Save Look',
     },
     bag: {
@@ -467,15 +553,58 @@ export const I18N: Record<Language, I18nStrings> = {
     },
     avatar: {
       title: '潮玩换装间',
+      tabOutfit: '衣服',
+      tabGear: '配饰',
+      tabLook: '形象',
+      randomizeBtn: '随机',
       genderLabel: '性别',
       male: '男',
       female: '女',
       hairStyle: '发型',
       hairColor: '发色',
-      topColor: '上衣',
-      bottomColor: '下装',
-      accessory: '配饰',
-      accessories: { none: '无', cap: '鸭舌帽', glasses: '眼镜', tudung: '头巾' },
+      topStyle: '上衣款式',
+      topStyles: {
+        tshirt: 'T恤',
+        hoodie: '卫衣',
+        batik: '巴迪衫',
+        baju_kurung: '马来装',
+        jacket: '夹克',
+        apron: '茶室围裙',
+      },
+      topColor: '上衣颜色',
+      bottomStyle: '下装款式',
+      bottomStyles: {
+        shorts: '短裤',
+        pants: '长裤',
+        skirt: '短裙',
+        sarong: '纱笼',
+      },
+      bottomColor: '下装颜色',
+      accessory: '头饰 / 眼镜',
+      accessories: {
+        none: '无',
+        cap: '鸭舌帽',
+        glasses: '眼镜',
+        sunglasses: '墨镜',
+        tudung: '头巾',
+        songkok: '宋谷帽',
+        headphones: '耳机',
+        crown: '皇冠',
+      },
+      gearLabel: '包包 / 围巾',
+      gears: {
+        none: '无',
+        backpack: '双肩包',
+        crossbody: '斜挎包',
+        scarf: '围巾',
+      },
+      shoeStyle: '鞋子',
+      shoeStyles: {
+        sneakers: '运动鞋',
+        sandals: '人字拖',
+        boots: '马丁靴',
+      },
+      shoeColor: '鞋子颜色',
       saveBtn: '保存造型',
     },
     bag: {

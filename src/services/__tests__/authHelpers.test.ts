@@ -38,6 +38,35 @@ describe('Google OAuth helpers', () => {
     expect(res.language).toBe('zh');
     expect(res.avatarConfig.hairStyle).toBe('bun');
     expect(res.avatarConfig.accessory).toBe('glasses');
+    expect(res.avatarConfig.topStyle).toBe('tshirt');
+    expect(res.avatarConfig.bottomStyle).toBe('shorts');
+    expect(res.avatarConfig.gear).toBe('none');
+    expect(res.avatarConfig.shoeStyle).toBe('sneakers');
+    expect(res.avatarConfig.shoeColor).toBe('#3A2416');
+
+    const withOutfit = extractOAuthDefaults(
+      {
+        avatar_config: {
+          hairStyle: 'curly',
+          hairColor: '#2B1B12',
+          topStyle: 'batik',
+          topColor: '#FFB800',
+          bottomStyle: 'sarong',
+          bottomColor: '#181C2E',
+          accessory: 'songkok',
+          gear: 'crossbody',
+          shoeStyle: 'sandals',
+          shoeColor: '#FF5A36',
+        },
+      },
+      'ali@gmail.com',
+    );
+    expect(withOutfit.avatarConfig.topStyle).toBe('batik');
+    expect(withOutfit.avatarConfig.bottomStyle).toBe('sarong');
+    expect(withOutfit.avatarConfig.accessory).toBe('songkok');
+    expect(withOutfit.avatarConfig.gear).toBe('crossbody');
+    expect(withOutfit.avatarConfig.shoeStyle).toBe('sandals');
+    expect(withOutfit.avatarConfig.shoeColor).toBe('#FF5A36');
   });
 
   it('parses OAuth errors from search or hash and returns null on clean URLs', () => {

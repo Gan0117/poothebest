@@ -1,5 +1,13 @@
 import * as THREE from 'three';
-import type { AvatarConfig, Gender } from '../types/game';
+import type {
+  AvatarAccessory,
+  AvatarBottomStyle,
+  AvatarConfig,
+  AvatarGear,
+  AvatarShoeStyle,
+  AvatarTopStyle,
+  Gender,
+} from '../types/game';
 import { createGlossyMaterial, createShadowBlob, createVinylMaterial } from './materials';
 
 export interface AvatarUpdateOptions {
@@ -241,21 +249,206 @@ function buildAccessory(config: AvatarConfig): THREE.Group {
     drape.position.set(0, -0.49, 0.02);
     drape.scale.set(1.06, 1, 0.76);
     acc.add(drape);
+  } else if (config.accessory === 'sunglasses') {
+    const frameMat = createGlossyMaterial('#161822', 0.22, { metalness: 0.25 });
+    const lensMat = createGlossyMaterial('#0E1320', 0.06, { metalness: 0.65 });
+    const glintMat = new THREE.MeshBasicMaterial({ color: '#8DE8FF', transparent: true, opacity: 0.55 });
+
+    for (const side of [-1, 1] as const) {
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.135, 0.032), lensMat);
+      lens.position.set(side * 0.15, -0.005, 0.415);
+      acc.add(lens);
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.152, 0.022), frameMat);
+      frame.position.set(side * 0.15, -0.005, 0.408);
+      acc.add(frame);
+
+      const glint = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.095, 0.006), glintMat);
+      glint.position.set(side * 0.15 - 0.04, 0.0, 0.433);
+      glint.rotation.z = 0.35;
+      acc.add(glint);
+
+      const temple = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.03, 0.35), frameMat);
+      temple.position.set(side * 0.305, 0.02, 0.24);
+      temple.rotation.y = side * 0.18;
+      acc.add(temple);
+    }
+
+    const browBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.028), frameMat);
+    browBar.position.set(0, 0.032, 0.416);
+    acc.add(browBar);
+  } else if (config.accessory === 'songkok') {
+    const velvetMat = createVinylMaterial('#1B1B26', 0.82, { metalness: 0.06 });
+    const goldMat = createGlossyMaterial('#F4C430', 0.25, { metalness: 0.72 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.24, 24), velvetMat);
+    body.position.set(0, 0.41, -0.01);
+    body.scale.set(1.06, 1, 1.18);
+    body.castShadow = true;
+    acc.add(body);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.018, 8, 24), velvetMat);
+    rim.position.set(0, 0.3, -0.01);
+    rim.rotation.x = Math.PI / 2;
+    rim.scale.set(1.06, 1.18, 1);
+    acc.add(rim);
+
+    const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 12), goldMat);
+    emblem.position.set(0.18, 0.38, 0.365);
+    emblem.rotation.x = Math.PI / 2;
+    emblem.rotation.z = -0.35;
+    acc.add(emblem);
+  } else if (config.accessory === 'headphones') {
+    const bandMat = createVinylMaterial('#252A40', 0.38, { metalness: 0.2 });
+    const cupMat = createGlossyMaterial('#FF5A36', 0.28, { metalness: 0.15 });
+    const padMat = createVinylMaterial('#1A1D29', 0.75);
+
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(0.47, 0.04, 10, 28, Math.PI),
+      bandMat
+    );
+    band.position.set(0, 0.04, 0);
+    band.castShadow = true;
+    acc.add(band);
+
+    for (const side of [-1, 1] as const) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 20), cupMat);
+      cup.position.set(side * 0.47, 0.01, 0);
+      cup.rotation.z = Math.PI / 2;
+      cup.castShadow = true;
+      acc.add(cup);
+
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.045, 20), padMat);
+      pad.position.set(side * 0.42, 0.01, 0);
+      pad.rotation.z = Math.PI / 2;
+      acc.add(pad);
+    }
+  } else if (config.accessory === 'crown') {
+    const goldMat = createGlossyMaterial('#FFC220', 0.22, { metalness: 0.78 });
+    const jewelColors = ['#FF2E54', '#00B894', '#3B82F6', '#FF5A36', '#6C5CE7'];
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.11, 20, 1, false), goldMat);
+    base.position.set(0, 0.44, 0.02);
+    base.castShadow = true;
+    acc.add(base);
+
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2 + Math.PI / 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.15, 8), goldMat);
+      tip.position.set(Math.cos(angle) * 0.19, 0.55, 0.02 + Math.sin(angle) * 0.19);
+      tip.rotation.z = -Math.cos(angle) * 0.16;
+      tip.rotation.x = Math.sin(angle) * 0.16;
+      acc.add(tip);
+
+      const jewel = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 10, 8),
+        createGlossyMaterial(jewelColors[i], 0.15, { metalness: 0.2 })
+      );
+      jewel.position.set(Math.cos(angle) * 0.225, 0.44, 0.02 + Math.sin(angle) * 0.225);
+      acc.add(jewel);
+    }
   }
 
   return acc;
 }
 
+function buildGear(gear: AvatarGear, topColor: string): THREE.Group {
+  const g = new THREE.Group();
+  if (gear === 'backpack') {
+    const packMat = createVinylMaterial('#2F5D8A', 0.52);
+    const pouchMat = createVinylMaterial('#F4A236', 0.5);
+    const strapMat = createVinylMaterial('#22273A', 0.62);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.44, 0.2), packMat);
+    body.position.set(0, 0.72, -0.29);
+    body.castShadow = true;
+    g.add(body);
+
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.08), pouchMat);
+    pouch.position.set(0, 0.61, -0.4);
+    g.add(pouch);
+
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 14, Math.PI), strapMat);
+    handle.position.set(0, 0.94, -0.28);
+    g.add(handle);
+
+    for (const side of [-1, 1] as const) {
+      const strapFront = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.46, 0.04), strapMat);
+      strapFront.position.set(side * 0.15, 0.74, 0.205);
+      strapFront.rotation.x = 0.08;
+      g.add(strapFront);
+
+      const strapTop = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.04, 0.44), strapMat);
+      strapTop.position.set(side * 0.15, 0.96, -0.02);
+      g.add(strapTop);
+    }
+  } else if (gear === 'crossbody') {
+    const bagMat = createVinylMaterial('#1F2438', 0.48);
+    const accentMat = createGlossyMaterial('#00B894', 0.35);
+
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.024, 8, 28), bagMat);
+    strap.position.set(0, 0.74, 0.01);
+    strap.rotation.z = -0.68;
+    strap.rotation.y = 0.12;
+    strap.scale.set(1.06, 1.15, 0.88);
+    g.add(strap);
+
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.09), bagMat);
+    pouch.position.set(0.2, 0.56, 0.22);
+    pouch.rotation.y = 0.35;
+    pouch.castShadow = true;
+    g.add(pouch);
+
+    const zip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.015), accentMat);
+    zip.position.set(0.215, 0.59, 0.265);
+    zip.rotation.y = 0.35;
+    g.add(zip);
+  } else if (gear === 'scarf') {
+    const isWarmTop = topColor.toLowerCase() === '#ff5a36' || topColor.toLowerCase() === '#ffb800';
+    const scarfMat = createVinylMaterial(isWarmTop ? '#00B894' : '#FF5A36', 0.72);
+    const stripeMat = createVinylMaterial('#FFF8E7', 0.68);
+
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.068, 12, 24), scarfMat);
+    wrap.position.set(0, 0.96, 0);
+    wrap.rotation.x = Math.PI / 2;
+    wrap.castShadow = true;
+    g.add(wrap);
+
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.055), scarfMat);
+    tail.position.set(0.11, 0.82, 0.225);
+    tail.rotation.z = -0.14;
+    tail.rotation.x = -0.18;
+    tail.castShadow = true;
+    g.add(tail);
+
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.04, 0.06), stripeMat);
+    stripe.position.set(0.125, 0.73, 0.242);
+    stripe.rotation.z = -0.14;
+    stripe.rotation.x = -0.18;
+    g.add(stripe);
+  }
+  return g;
+}
+
 export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle {
   const isFemale = gender === 'female';
+  const topStyle: AvatarTopStyle = config.topStyle ?? 'tshirt';
+  const bottomStyle: AvatarBottomStyle = config.bottomStyle ?? (isFemale ? 'skirt' : 'shorts');
+  const gear: AvatarGear = config.gear ?? 'none';
+  const shoeStyle: AvatarShoeStyle = config.shoeStyle ?? 'sneakers';
+  const shoeColor = config.shoeColor ?? '#3A2416';
+  const accessory: AvatarAccessory = config.accessory;
+
   const group = new THREE.Group();
   group.name = 'player_avatar';
 
   const skinMat = createVinylMaterial('#F4C9A5', 0.52);
   const topMat = createVinylMaterial(config.topColor, 0.54);
   const bottomMat = createVinylMaterial(config.bottomColor, 0.56);
-  const shoeMat = createVinylMaterial('#3A2416', 0.46);
-  const soleMat = createVinylMaterial('#FAF3E3', 0.52);
+  const shoeMat = createVinylMaterial(shoeColor, 0.46);
+  const soleMat = createVinylMaterial(shoeStyle === 'boots' ? '#1E1B18' : '#FAF3E3', 0.52);
+  const creamMat = createVinylMaterial('#FDF8EC', 0.56);
+  const goldAccentMat = createGlossyMaterial('#F4C430', 0.3, { metalness: 0.65 });
   const blushColorBase = new THREE.Color('#F59595');
   const blushColorHot = new THREE.Color('#FF2B3D');
   const cheekMat = createVinylMaterial(blushColorBase, 0.58, {
@@ -274,22 +467,114 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
   const bodyPivot = new THREE.Group();
   group.add(bodyPivot);
 
-  // Torso (subtle M/F silhouette differences).
-  const torsoRadiusTop = isFemale ? 0.22 : 0.265;
-  const torsoRadiusBottom = isFemale ? 0.275 : 0.255;
-  const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(torsoRadiusTop, torsoRadiusBottom, 0.52, 20),
-    topMat
-  );
-  torso.position.set(0, 0.72, 0);
-  torso.scale.set(1.04, 1, 0.84);
-  torso.castShadow = true;
-  bodyPivot.add(torso);
+  // Torso (silhouette adapts to gender & topStyle).
+  const isLooseTop = topStyle === 'hoodie' || topStyle === 'jacket';
+  const torsoRadiusTop = (isFemale ? 0.22 : 0.265) + (isLooseTop ? 0.02 : 0);
+  const torsoRadiusBottom = (isFemale ? 0.275 : 0.255) + (isLooseTop ? 0.02 : 0);
+
+  if (topStyle === 'baju_kurung') {
+    const tunic = new THREE.Mesh(
+      new THREE.CylinderGeometry(torsoRadiusTop, 0.33, 0.66, 22),
+      topMat
+    );
+    tunic.position.set(0, 0.65, 0);
+    tunic.scale.set(1.05, 1, 0.86);
+    tunic.castShadow = true;
+    bodyPivot.add(tunic);
+
+    const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.018, 8, 22), goldAccentMat);
+    hemTrim.position.set(0, 0.33, 0);
+    hemTrim.rotation.x = Math.PI / 2;
+    hemTrim.scale.set(1.05, 0.86, 1);
+    bodyPivot.add(hemTrim);
+
+    // Three miniature front kerongsang brooches.
+    for (const by of [0.87, 0.78, 0.69]) {
+      const brooch = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), goldAccentMat);
+      brooch.position.set(0, by, 0.225);
+      bodyPivot.add(brooch);
+    }
+  } else {
+    const torso = new THREE.Mesh(
+      new THREE.CylinderGeometry(torsoRadiusTop, torsoRadiusBottom, 0.52, 20),
+      topMat
+    );
+    torso.position.set(0, 0.72, 0);
+    torso.scale.set(1.04, 1, 0.84);
+    torso.castShadow = true;
+    bodyPivot.add(torso);
+  }
+
+  // Top-specific details.
+  if (topStyle === 'hoodie') {
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.16, 0.06), topMat);
+    pocket.position.set(0, 0.57, 0.215);
+    bodyPivot.add(pocket);
+
+    const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), topMat);
+    hoodBack.position.set(0, 0.96, -0.18);
+    hoodBack.scale.set(1.18, 0.65, 0.9);
+    bodyPivot.add(hoodBack);
+
+    for (const side of [-1, 1] as const) {
+      const string = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.18, 6), creamMat);
+      string.position.set(side * 0.075, 0.83, 0.225);
+      string.rotation.z = side * 0.08;
+      bodyPivot.add(string);
+    }
+  } else if (topStyle === 'batik') {
+    const placket = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.48, 0.022), creamMat);
+    placket.position.set(0, 0.72, 0.218);
+    bodyPivot.add(placket);
+
+    for (const [mx, my] of [
+      [-0.13, 0.8],
+      [0.13, 0.8],
+      [-0.14, 0.63],
+      [0.14, 0.63],
+      [0, 0.54],
+    ]) {
+      const motif = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), goldAccentMat);
+      motif.position.set(mx, my, 0.22);
+      motif.scale.set(0.95, 1.15, 0.3);
+      bodyPivot.add(motif);
+    }
+  } else if (topStyle === 'jacket') {
+    const innerTee = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.48, 0.05), creamMat);
+    innerTee.position.set(0, 0.72, 0.205);
+    bodyPivot.add(innerTee);
+
+    for (const side of [-1, 1] as const) {
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.46, 0.03), creamMat);
+      lapel.position.set(side * 0.105, 0.72, 0.225);
+      bodyPivot.add(lapel);
+    }
+  } else if (topStyle === 'apron') {
+    const isLightTop = config.topColor.toLowerCase() === '#f7f9fc';
+    const apronMat = createVinylMaterial(isLightTop ? '#6E473B' : '#F5EFE2', 0.68);
+    const bib = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.045), apronMat);
+    bib.position.set(0, 0.75, 0.215);
+    bodyPivot.add(bib);
+
+    const apronSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.048), apronMat);
+    apronSkirt.position.set(0, 0.5, 0.22);
+    bodyPivot.add(apronSkirt);
+
+    const apronPocket = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.02), createVinylMaterial('#D95338', 0.58));
+    apronPocket.position.set(0, 0.51, 0.248);
+    bodyPivot.add(apronPocket);
+
+    const waistBand = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.02, 8, 20), apronMat);
+    waistBand.position.set(0, 0.59, 0);
+    waistBand.rotation.x = Math.PI / 2;
+    waistBand.scale.set(1.06, 0.87, 1);
+    bodyPivot.add(waistBand);
+  }
 
   // Rounded collar trim.
   const collar = new THREE.Mesh(
     new THREE.TorusGeometry(torsoRadiusTop * 0.78, 0.032, 10, 18),
-    createVinylMaterial('#FDF8EC', 0.56)
+    topStyle === 'baju_kurung' || topStyle === 'batik' ? goldAccentMat : creamMat
   );
   collar.position.set(0, 0.96, 0);
   collar.rotation.x = Math.PI / 2;
@@ -301,7 +586,7 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
   bodyPivot.add(neck);
 
   // Hip/bottoms section.
-  if (isFemale) {
+  if (bottomStyle === 'skirt') {
     const skirt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.245, 0.34, 0.26, 20),
       bottomMat
@@ -310,6 +595,26 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
     skirt.scale.set(1.04, 1, 0.88);
     skirt.castShadow = true;
     bodyPivot.add(skirt);
+  } else if (bottomStyle === 'sarong') {
+    const sarong = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.255, 0.315, 0.44, 22),
+      bottomMat
+    );
+    sarong.position.set(0, 0.34, 0);
+    sarong.scale.set(1.05, 1, 0.86);
+    sarong.castShadow = true;
+    bodyPivot.add(sarong);
+
+    for (const [sy, r, col] of [
+      [0.41, 0.265, goldAccentMat],
+      [0.24, 0.295, creamMat],
+    ] as const) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.015, 8, 22), col);
+      band.position.set(0, sy, 0);
+      band.rotation.x = Math.PI / 2;
+      band.scale.set(1.05, 0.86, 1);
+      bodyPivot.add(band);
+    }
   } else {
     const shortsBase = new THREE.Mesh(
       new THREE.CylinderGeometry(0.248, 0.265, 0.22, 18),
@@ -323,14 +628,25 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
 
   // Arms with shoulder pivots & rounded mitten hands.
   const armPivots: THREE.Group[] = [];
+  const sleeveMat = topStyle === 'jacket' ? creamMat : topMat;
+  const isLongSleeve = topStyle === 'hoodie' || topStyle === 'baju_kurung' || topStyle === 'jacket';
   for (const side of [-1, 1] as const) {
     const pivot = new THREE.Group();
     pivot.position.set(side * (isFemale ? 0.27 : 0.31), 0.9, 0);
 
-    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.15, 6, 12), topMat);
-    sleeve.position.set(0, -0.09, 0);
+    const sleeve = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.088, isLongSleeve ? 0.21 : 0.15, 6, 12),
+      sleeveMat
+    );
+    sleeve.position.set(0, isLongSleeve ? -0.115 : -0.09, 0);
     sleeve.castShadow = true;
     pivot.add(sleeve);
+
+    if (topStyle === 'jacket') {
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.055, 14), topMat);
+      cuff.position.set(0, -0.21, 0);
+      pivot.add(cuff);
+    }
 
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), skinMat);
     hand.position.set(0, -0.26, 0.01);
@@ -342,16 +658,23 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
     armPivots.push(pivot);
   }
 
-  // Legs with hip pivots & chunky chibi vinyl sneakers.
+  // Legs with hip pivots & customizable footwear.
   const legPivots: THREE.Group[] = [];
   for (const side of [-1, 1] as const) {
     const hip = new THREE.Group();
     hip.position.set(side * 0.135, 0.42, 0);
 
-    if (!isFemale) {
+    if (bottomStyle === 'shorts') {
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.112, 0.14, 14), bottomMat);
       cuff.position.set(0, -0.07, 0);
       hip.add(cuff);
+    }
+
+    if (bottomStyle === 'pants') {
+      const trouser = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.098, 0.32, 14), bottomMat);
+      trouser.position.set(0, -0.16, 0);
+      trouser.castShadow = true;
+      hip.add(trouser);
     }
 
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.19, 6, 12), skinMat);
@@ -359,19 +682,62 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
     leg.castShadow = true;
     hip.add(leg);
 
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 12), shoeMat);
-    shoe.position.set(0, -0.35, 0.055);
-    shoe.scale.set(0.95, 0.68, 1.38);
-    shoe.castShadow = true;
-    hip.add(shoe);
+    if (shoeStyle === 'sandals') {
+      // Classic Malaysian selipar (flip-flop) with flat colored sole & Y-strap.
+      const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.108, 0.036, 14), shoeMat);
+      sole.position.set(0, -0.4, 0.055);
+      sole.scale.set(0.98, 1, 1.42);
+      sole.castShadow = true;
+      hip.add(sole);
 
-    const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.105, 0.036, 14), soleMat);
-    sole.position.set(0, -0.4, 0.055);
-    sole.scale.set(0.96, 1, 1.38);
-    hip.add(sole);
+      const footTop = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), skinMat);
+      footTop.position.set(0, -0.355, 0.045);
+      footTop.scale.set(0.94, 0.56, 1.32);
+      hip.add(footTop);
+
+      for (const sSide of [-1, 1] as const) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.02, 0.14), shoeMat);
+        strap.position.set(sSide * 0.042, -0.335, 0.072);
+        strap.rotation.y = sSide * -0.48;
+        strap.rotation.x = 0.25;
+        hip.add(strap);
+      }
+    } else if (shoeStyle === 'boots') {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.1, 0.14, 14), shoeMat);
+      shaft.position.set(0, -0.3, 0.005);
+      shaft.castShadow = true;
+      hip.add(shaft);
+
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.108, 14, 12), shoeMat);
+      toe.position.set(0, -0.355, 0.058);
+      toe.scale.set(0.98, 0.72, 1.42);
+      toe.castShadow = true;
+      hip.add(toe);
+
+      const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.112, 0.052, 14), soleMat);
+      sole.position.set(0, -0.405, 0.058);
+      sole.scale.set(0.98, 1, 1.44);
+      hip.add(sole);
+    } else {
+      const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 12), shoeMat);
+      shoe.position.set(0, -0.35, 0.055);
+      shoe.scale.set(0.95, 0.68, 1.38);
+      shoe.castShadow = true;
+      hip.add(shoe);
+
+      const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.105, 0.036, 14), soleMat);
+      sole.position.set(0, -0.4, 0.055);
+      sole.scale.set(0.96, 1, 1.38);
+      hip.add(sole);
+    }
 
     bodyPivot.add(hip);
     legPivots.push(hip);
+  }
+
+  // Body gear (backpack / crossbody bag / scarf).
+  if (gear !== 'none') {
+    bodyPivot.add(buildGear(gear, config.topColor));
   }
 
   // Head group (~1:2.3 chibi ratio, oversized rounded head centered at y=1.43).
@@ -457,12 +823,12 @@ export function createAvatar(gender: Gender, config: AvatarConfig): AvatarHandle
   headPivot.add(strainMouthGroup);
 
   // Hair (tucked under tudung when accessory is 'tudung' so silhouette stays clean).
-  if (config.accessory !== 'tudung') {
+  if (accessory !== 'tudung') {
     headPivot.add(buildHair(config.hairStyle, config.hairColor));
   }
 
   // Accessory.
-  if (config.accessory !== 'none') {
+  if (accessory !== 'none') {
     headPivot.add(buildAccessory(config));
   }
 
