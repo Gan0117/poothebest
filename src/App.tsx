@@ -9,7 +9,7 @@ import { ShopStreetPanel } from './components/ShopStreetPanel';
 import { StoolRevealPanel } from './components/StoolRevealPanel';
 import { ToiletMinigame } from './components/ToiletMinigame';
 import { TopHud } from './components/TopHud';
-import { I18N } from './data/i18n';
+import { getCritique, I18N } from './data/i18n';
 import { FREE_PLAIN_CONGEE } from './data/shops';
 import { getPassiveEffectByCode } from './data/stoolEffects';
 import {
@@ -626,12 +626,16 @@ export default function App() {
       setBagBusyId(record.id);
       try {
         const effect = getPassiveEffectByCode(record.passiveEffectCode);
+        const named = getCritique(
+          record.bristolType,
+          record.colorVariant,
+          record.af1Triggered,
+          record.af2Triggered,
+          record.minigameStats?.hemorrhoidTriggered ?? false,
+        );
         const entry = await equipRankedStool({
           stoolRecordId: record.id,
-          stoolName:
-            lang === 'zh'
-              ? `第 ${record.dayNumber} 天珍藏`
-              : `Day ${record.dayNumber} Specimen`,
+          stoolName: lang === 'zh' ? named.stoolNameZh : named.stoolNameEn,
           passiveEffectLabelEn: effect.labelEn,
           passiveEffectLabelZh: effect.labelZh,
         });
