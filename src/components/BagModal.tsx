@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Archive,
   Award,
@@ -20,6 +20,7 @@ import {
   BAG_SLOT_COST_RM,
   computeStoolMetrics,
 } from '../engine/nutrition';
+import { getStoolThumbnail } from '../scene/renderStoolThumbnail';
 import type {
   BristolType,
   Language,
@@ -37,15 +38,49 @@ const COLOR_HEX: Record<StoolColorVariant, string> = {
   dark: '#2F2420',
 };
 
-const BRISTOL_GLYPH: Record<BristolType, string> = {
-  1: '•••',
-  2: '▟▙',
-  3: '▬',
-  4: '〰',
-  5: '● ●',
-  6: '░▒',
-  7: '≈≈',
-};
+function StoolModelIcon({
+  bristolType,
+  colorVariant,
+  hasSteam,
+  hasFlies,
+  hasSparkles,
+}: {
+  bristolType: BristolType;
+  colorVariant: StoolColorVariant;
+  hasSteam: boolean;
+  hasFlies: boolean;
+  hasSparkles: boolean;
+}) {
+  const thumb = useMemo(
+    () =>
+      getStoolThumbnail({
+        bristolType,
+        colorVariant,
+        hasSteam,
+        hasFlies,
+        hasSparkles,
+      }),
+    [bristolType, colorVariant, hasSteam, hasFlies, hasSparkles],
+  );
+
+  if (thumb) {
+    return (
+      <div className="bag-icon-badge bag-icon-badge--3d" aria-hidden="true">
+        <img src={thumb} alt="" className="bag-stool-thumb" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="bag-icon-badge"
+      style={{ background: COLOR_HEX[colorVariant] ?? '#7A4B2A' }}
+      aria-hidden="true"
+    >
+      <span>#{bristolType}</span>
+    </div>
+  );
+}
 
 interface BagModalProps {
   lang: Language;
@@ -207,13 +242,13 @@ export function BagModal({
               const isBusy = busyId === record.id;
               const isAppraised = record.actionTaken === 'appraised';
               const isEquipped = currentRanked?.stoolRecordId === record.id;
-              const colorHex = COLOR_HEX[record.colorVariant] ?? '#7A4B2A';
               const hasFlies =
                 record.bristolType === 1 ||
                 record.bristolType >= 6 ||
                 record.af1Triggered ||
                 record.healthScore < 35;
               const hasSteam = record.colorVariant === 'red' || record.bristolType >= 6;
+              const hasSparkles = record.bristolType === 4 && record.healthScore >= 85;
               const blindSeed =
                 record.dayNumber * 31 +
                 record.healthScore * 11 +
@@ -248,13 +283,13 @@ export function BagModal({
               return (
                 <div key={record.id} className="bag-card stack-xs">
                   <div className="row-between" style={{ alignItems: 'flex-start', gap: 10 }}>
-                    <div
-                      className="bag-icon-badge"
-                      style={{ background: colorHex }}
-                      aria-hidden="true"
-                    >
-                      <span>{BRISTOL_GLYPH[record.bristolType]}</span>
-                    </div>
+                    <StoolModelIcon
+                      bristolType={record.bristolType}
+                      colorVariant={record.colorVariant}
+                      hasSteam={hasSteam}
+                      hasFlies={hasFlies}
+                      hasSparkles={hasSparkles}
+                    />
 
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="row-center" style={{ flexWrap: 'wrap', gap: 5 }}>

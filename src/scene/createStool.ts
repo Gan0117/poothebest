@@ -1,6 +1,14 @@
 import * as THREE from 'three';
-import type { StoolColorVariant, StoolEvaluation } from '../types/game';
+import type { BristolType, StoolColorVariant } from '../types/game';
 import { createGlossyMaterial, createShadowBlob, createVinylMaterial } from './materials';
+
+export interface StoolVisualSpec {
+  bristolType: BristolType;
+  colorVariant: StoolColorVariant;
+  hasSteam?: boolean;
+  hasFlies?: boolean;
+  hasSparkles?: boolean;
+}
 
 export interface StoolHandle {
   group: THREE.Group;
@@ -103,7 +111,7 @@ function buildCoiledSwirlGeometry(
  * Procedural 3D Bristol Stool generator covering all 7 clinical silhouettes,
  * 6 color variants, and animated FX (steam, flies, golden sparkles).
  */
-export function createStool(evalData: StoolEvaluation): StoolHandle {
+export function createStool(evalData: StoolVisualSpec): StoolHandle {
   const group = new THREE.Group();
   group.name = `stool_bristol_${evalData.bristolType}_${evalData.colorVariant}`;
 

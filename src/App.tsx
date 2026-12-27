@@ -971,6 +971,7 @@ export default function App() {
             wardrobeYaw={wardrobeYaw}
             introCutscene={introCutscene}
             stoolEval={phase === 'reveal' ? evaluation : null}
+            rankedStool={activeRankedStool}
             strainIntensity={phase === 'toilet' ? strainIntensity : 0}
             hemorrhoidFlash={hemorrhoidFlash}
           />

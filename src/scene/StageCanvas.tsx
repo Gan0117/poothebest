@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type { AvatarConfig, Gender, ShopId, StoolEvaluation } from '../types/game';
+import type { AvatarConfig, Gender, RankingEntry, ShopId, StoolEvaluation } from '../types/game';
 import { createAppraiser, type AppraiserHandle } from './createAppraiser';
 import { createAvatar, type AvatarHandle } from './createAvatar';
 import { createEnvironment, type EnvironmentHandle } from './createEnvironment';
-import { createStool, type StoolHandle } from './createStool';
+import { createStool, type StoolHandle, type StoolVisualSpec } from './createStool';
 import { disposeObject3D } from './materials';
+
+function rankingToVisualSpec(entry: RankingEntry | null | undefined): StoolVisualSpec | null {
+  if (!entry) return null;
+  return {
+    bristolType: entry.bristolType,
+    colorVariant: entry.colorVariant,
+    hasSteam: entry.colorVariant === 'red' || entry.bristolType >= 6,
+    hasFlies: entry.bristolType === 1 || entry.bristolType >= 6 || entry.healthScore < 35,
+    hasSparkles: entry.bristolType === 4 || entry.healthScore >= 85,
+  };
+}
 
 export type SceneMode = 'auth' | 'street' | 'shop' | 'wardrobe' | 'toilet' | 'reveal' | 'appraise';
 
@@ -19,6 +30,7 @@ export interface StageSceneProps {
   wardrobeYaw?: number;
   introCutscene?: 'toilet' | 'appraise' | null;
   stoolEval?: StoolEvaluation | null;
+  rankedStool?: RankingEntry | null;
   strainIntensity?: number;
   hemorrhoidFlash?: boolean;
 }
@@ -77,6 +89,7 @@ export function StageCanvas({
   wardrobeYaw = 0,
   introCutscene = null,
   stoolEval,
+  rankedStool = null,
   strainIntensity = 0,
   hemorrhoidFlash = false,
 }: StageSceneProps) {
@@ -89,6 +102,7 @@ export function StageCanvas({
   const dirRef = useRef<-1 | 1>(transitionDir);
   const yawRef = useRef<number>(wardrobeYaw);
   const cutsceneRef = useRef<'toilet' | 'appraise' | null>(introCutscene);
+  const rankedStoolRef = useRef<RankingEntry | null>(rankedStool);
   const strainRef = useRef<number>(strainIntensity);
   const hemorrhoidRef = useRef<boolean>(hemorrhoidFlash);
 
@@ -98,6 +112,7 @@ export function StageCanvas({
   dirRef.current = transitionDir;
   yawRef.current = wardrobeYaw;
   cutsceneRef.current = introCutscene;
+  rankedStoolRef.current = rankedStool;
   strainRef.current = strainIntensity;
   hemorrhoidRef.current = hemorrhoidFlash;
 
@@ -180,6 +195,7 @@ export function StageCanvas({
 
     const env = createEnvironment();
     env.setShop(shopRef.current);
+    env.setRankedStool(rankingToVisualSpec(rankedStoolRef.current));
     env.setMode(modeRef.current);
     env.setNight(nightRef.current);
     scene.add(env.group);
@@ -492,6 +508,15 @@ export function StageCanvas({
   useEffect(() => {
     envRef.current?.setShop(activeShopId);
   }, [activeShopId]);
+
+  const rankedId = rankedStool?.stoolRecordId ?? null;
+  const rankedBristol = rankedStool?.bristolType ?? null;
+  const rankedColor = rankedStool?.colorVariant ?? null;
+  const rankedScore = rankedStool?.healthScore ?? null;
+  useEffect(() => {
+    envRef.current?.setRankedStool(rankingToVisualSpec(rankedStoolRef.current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rankedId, rankedBristol, rankedColor, rankedScore]);
 
   useEffect(() => {
     const scene = sceneRef.current;

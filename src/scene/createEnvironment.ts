@@ -5,7 +5,9 @@ import {
   createGlossyMaterial,
   createShadowBlob,
   createVinylMaterial,
+  disposeObject3D,
 } from './materials';
+import { createStool, type StoolHandle, type StoolVisualSpec } from './createStool';
 import type { SceneMode } from './StageCanvas';
 
 export interface EnvironmentHandle {
@@ -23,6 +25,7 @@ export interface EnvironmentHandle {
   setMode: (mode: SceneMode) => void;
   setNight: (isNight: boolean) => void;
   setShop: (shopId: ShopId | null | undefined) => void;
+  setRankedStool: (spec: StoolVisualSpec | null) => void;
   update: (t: number) => void;
 }
 
@@ -1647,6 +1650,115 @@ export function createEnvironment(): EnvironmentHandle {
   homePalm.position.set(-2.22, 0, 0.42);
   homeFacadeGroup.add(homePalm);
 
+  // Museum glass trophy display case showcasing the player's currently ranked 3D stool!
+  const trophyCase = new THREE.Group();
+  trophyCase.name = 'home_ranked_trophy_case';
+  trophyCase.position.set(1.18, 0, 1.15);
+  trophyCase.rotation.y = -0.18;
+  homeFacadeGroup.add(trophyCase);
+
+  const trophyShadow = createShadowBlob(0.56, 0.56, 0.28);
+  trophyShadow.position.y = 0.008;
+  trophyCase.add(trophyShadow);
+
+  const tPedestalMat = createVinylMaterial('#1B1E29', 0.38, { metalness: 0.18 });
+  const tGoldMat = createGlossyMaterial('#E5B94C', 0.22, { metalness: 0.85 });
+
+  const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.74, 0.84), tPedestalMat);
+  tBase.position.y = 0.37;
+  tBase.castShadow = true;
+  tBase.receiveShadow = true;
+  trophyCase.add(tBase);
+
+  const tBottomTrim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.9), tGoldMat);
+  tBottomTrim.position.y = 0.03;
+  trophyCase.add(tBottomTrim);
+
+  const tTopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.88), tGoldMat);
+  tTopTrim.position.y = 0.73;
+  trophyCase.add(tTopTrim);
+
+  // Crisp brass plaque on front face
+  const tPlaqueCanvas = document.createElement('canvas');
+  tPlaqueCanvas.width = 256;
+  tPlaqueCanvas.height = 72;
+  const tpCtx = tPlaqueCanvas.getContext('2d');
+  if (tpCtx) {
+    tpCtx.fillStyle = '#E5B94C';
+    tpCtx.fillRect(0, 0, 256, 72);
+    tpCtx.strokeStyle = '#7A540E';
+    tpCtx.lineWidth = 6;
+    tpCtx.strokeRect(4, 4, 248, 64);
+    tpCtx.fillStyle = '#181C2E';
+    tpCtx.font = 'bold 30px "Fredoka", sans-serif';
+    tpCtx.textAlign = 'center';
+    tpCtx.textBaseline = 'middle';
+    tpCtx.fillText('★ TROPHY', 128, 37);
+  }
+  const tPlaqueTex = new THREE.CanvasTexture(tPlaqueCanvas);
+  tPlaqueTex.colorSpace = THREE.SRGBColorSpace;
+  const tPlaque = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.16, 0.03),
+    createGlossyMaterial('#FFFFFF', 0.28, { map: tPlaqueTex }),
+  );
+  tPlaque.position.set(0, 0.42, 0.43);
+  trophyCase.add(tPlaque);
+
+  // Velvet cushion + mini porcelain plate
+  const tVelvet = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.05, 0.68),
+    createVinylMaterial('#7B1E32', 0.78),
+  );
+  tVelvet.position.y = 0.765;
+  trophyCase.add(tVelvet);
+
+  const tPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.26, 0.04, 22),
+    createGlossyMaterial('#FFFFFF', 0.16, { metalness: 0.06 }),
+  );
+  tPlate.position.y = 0.8;
+  trophyCase.add(tPlate);
+
+  // Crystal-clear glass vitrine frame (y = 0.74 .. 1.60)
+  for (const sx of [-0.41, 0.41]) {
+    for (const sz of [-0.41, 0.41]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.86, 0.035), tGoldMat);
+      post.position.set(sx, 1.17, sz);
+      trophyCase.add(post);
+    }
+  }
+  const tCapFrame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.045, 0.86), tGoldMat);
+  tCapFrame.position.y = 1.61;
+  trophyCase.add(tCapFrame);
+
+  const tSpotMat = registerEmissive(
+    createEmissiveMaterial('#FFF2C2', 0.45, { roughness: 0.2 }),
+    0.45,
+    1.85,
+  );
+  const tSpotDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.025, 18), tSpotMat);
+  tSpotDisc.position.y = 1.58;
+  trophyCase.add(tSpotDisc);
+
+  const tGlassMat = new THREE.MeshStandardMaterial({
+    color: '#EAF7FF',
+    transparent: true,
+    opacity: 0.22,
+    roughness: 0.06,
+    metalness: 0.18,
+    depthWrite: false,
+  });
+  const tGlassBox = new THREE.Mesh(new THREE.BoxGeometry(0.81, 0.84, 0.81), tGlassMat);
+  tGlassBox.position.y = 1.17;
+  tGlassBox.renderOrder = 3;
+  trophyCase.add(tGlassBox);
+
+  // Mount point inside vitrine where the active ranked 3D stool spins gently.
+  const rankedStoolMount = new THREE.Group();
+  rankedStoolMount.position.set(0, 0.82, 0);
+  trophyCase.add(rankedStoolMount);
+  let rankedStoolHandle: StoolHandle | null = null;
+
   // Background rolling hills & KL-style tower silhouette
   const hill1 = new THREE.Mesh(
     new THREE.SphereGeometry(6.8, 20, 14),
@@ -2041,6 +2153,19 @@ export function createEnvironment(): EnvironmentHandle {
       currentShopId = shopId ?? null;
       syncShopVisibility();
     },
+    setRankedStool(spec: StoolVisualSpec | null) {
+      if (rankedStoolHandle) {
+        rankedStoolMount.remove(rankedStoolHandle.group);
+        disposeObject3D(rankedStoolHandle.group);
+        rankedStoolHandle = null;
+      }
+      if (!spec) return;
+      const next = createStool(spec);
+      const scale = spec.bristolType === 7 ? 0.42 : 0.54;
+      next.group.scale.setScalar(scale);
+      rankedStoolMount.add(next.group);
+      rankedStoolHandle = next;
+    },
     update(t: number) {
       if (streetGroup.visible) {
         for (const c of clouds) {
@@ -2049,6 +2174,10 @@ export function createEnvironment(): EnvironmentHandle {
         }
         for (const s of swayLanterns) {
           s.obj.rotation.z = Math.sin(t * 1.7 + s.phase) * s.amp;
+        }
+        if (homeFacadeGroup.visible && rankedStoolHandle) {
+          rankedStoolMount.rotation.y = t * 0.55;
+          rankedStoolHandle.update(t);
         }
       }
     },
