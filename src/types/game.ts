@@ -39,7 +39,9 @@ export type StoolArchetypeId =
   | 'sambal_tsunami'
   | 'bargain_chaos'
   | 'congee_halo'
-  | 'hemorrhoid_warrior';
+  | 'hemorrhoid_warrior'
+  | 'protein_brick'
+  | 'fiber_monument';
 
 export type PassiveEffectCode =
   | 'health_plus_3'
@@ -81,11 +83,21 @@ export interface AvatarConfig {
 
 export interface NutritionProfile {
   fiber: number;
+  protein: number;
   hydration: number;
   fat: number;
   spice: number;
   hygiene: number;
   processed: number;
+}
+
+export interface StoolMetrics {
+  fiberIndex: number;
+  proteinDensity: number;
+  hydrationLevel: number;
+  oiliness: number;
+  spiciness: number;
+  hardness: number;
 }
 
 export interface FoodItem {
@@ -133,6 +145,7 @@ export interface StoolEvaluation {
   bristolType: BristolType;
   colorVariant: StoolColorVariant;
   healthScore: number;
+  metrics: StoolMetrics;
   archetypeId: StoolArchetypeId;
   archetypeEmoji: string;
   archetypeBadgeColor: string;

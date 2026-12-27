@@ -29,6 +29,7 @@ import {
   checkAf1Triggered,
   checkAf2LowFiber,
   computeFlushEarnings,
+  computeStoolMetrics,
   evaluateDailyStool,
   getAppraisalFee,
   getEffectiveFullness,
@@ -400,12 +401,12 @@ describe('nutrition & Bristol stool engine', () => {
 });
 
 describe('stool status archetypes & appraiser critiques', () => {
-  it('defines 18 archetypes (>=15) and 36 unique critiques (>=30) with at least 2 per archetype', () => {
+  it('defines 20 archetypes (>=15) and 40 unique critiques (>=30) with at least 2 per archetype', () => {
     const archetypeIds = Object.keys(STOOL_ARCHETYPES) as StoolArchetypeId[];
-    expect(archetypeIds.length).toBe(18);
+    expect(archetypeIds.length).toBe(20);
     expect(archetypeIds.length).toBeGreaterThanOrEqual(15);
 
-    expect(STOOL_CRITIQUES.length).toBe(36);
+    expect(STOOL_CRITIQUES.length).toBe(40);
     expect(STOOL_CRITIQUES.length).toBeGreaterThanOrEqual(30);
 
     const uniqueEn = new Set(STOOL_CRITIQUES.map((c) => c.en));
@@ -453,7 +454,7 @@ describe('stool status archetypes & appraiser critiques', () => {
     }
   });
 
-  it('reaches all 18 distinct stool archetypes across representative inputs', () => {
+  it('reaches all 20 distinct stool archetypes across representative inputs', () => {
     const cases: Array<[StoolArchetypeId, Parameters<typeof resolveStoolArchetype>[0]]> = [
       ['golden_imperial', { bristolType: 4, colorVariant: 'brown', healthScore: 90, af1Triggered: false, af2Triggered: false }],
       ['velvet_classic', { bristolType: 4, colorVariant: 'brown', healthScore: 76, af1Triggered: false, af2Triggered: false }],
@@ -473,6 +474,8 @@ describe('stool status archetypes & appraiser critiques', () => {
       ['bargain_chaos', { bristolType: 6, colorVariant: 'brown', healthScore: 18, af1Triggered: true, af2Triggered: false, mealsSummary: [eat('sm_cup_noodles', 'near_expiry')] }],
       ['congee_halo', { bristolType: 3, colorVariant: 'brown', healthScore: 55, af1Triggered: false, af2Triggered: true, mealsSummary: [eat('free_plain_congee')] }],
       ['hemorrhoid_warrior', { bristolType: 4, colorVariant: 'brown', healthScore: 55, af1Triggered: false, af2Triggered: false, hemorrhoidCount: 2, hemorrhoidTriggered: true }],
+      ['protein_brick', { bristolType: 2, colorVariant: 'brown', healthScore: 34, af1Triggered: false, af2Triggered: true, metrics: { fiberIndex: 20, proteinDensity: 90, hydrationLevel: 30, oiliness: 40, spiciness: 10, hardness: 88 } }],
+      ['fiber_monument', { bristolType: 3, colorVariant: 'green', healthScore: 76, af1Triggered: false, af2Triggered: false, metrics: { fiberIndex: 92, proteinDensity: 35, hydrationLevel: 72, oiliness: 18, spiciness: 10, hardness: 60 } }],
     ];
 
     const seen = new Set<StoolArchetypeId>();
@@ -481,7 +484,41 @@ describe('stool status archetypes & appraiser critiques', () => {
       expect(result.id).toBe(expected);
       seen.add(result.id);
     }
-    expect(seen.size).toBe(18);
+    expect(seen.size).toBe(20);
+  });
+
+  it('gives every food distinct protein and quantifies meat firmness vs veggie fiber', () => {
+    for (const food of [...FOODS, FREE_PLAIN_CONGEE]) {
+      expect(Number.isFinite(food.nutrition.protein)).toBe(true);
+      expect(food.nutrition.protein).toBeGreaterThanOrEqual(0);
+    }
+
+    const meatHeavy = evaluateDailyStool({
+      consumedFoods: [eat('mamak_ayam_tandoori'), eat('cr_siew_yoke_rice'), eat('cf_fried_chicken')],
+      minigameResult: PERFECT_RUN,
+      prevAf2Debuff: false,
+      dayNumber: 1,
+      seed: 7,
+    });
+    const veggieHydrated = evaluateDailyStool({
+      consumedFoods: [eat('cf_kangkong'), eat('w_caesar_salad'), eat('sm_mineral_water')],
+      minigameResult: PERFECT_RUN,
+      prevAf2Debuff: false,
+      dayNumber: 1,
+      seed: 7,
+    });
+
+    expect(meatHeavy.metrics.proteinDensity).toBeGreaterThan(75);
+    expect(veggieHydrated.metrics.fiberIndex).toBeGreaterThan(80);
+    expect(meatHeavy.metrics.hardness).toBeGreaterThan(veggieHydrated.metrics.hardness);
+    expect(meatHeavy.critiqueZh).toContain('蛋白');
+    expect(veggieHydrated.critiqueZh).toContain('纤维');
+
+    const brickCheck = computeStoolMetrics(
+      aggregateNutrition([eat('mamak_ayam_tandoori'), eat('cr_siew_yoke_rice'), eat('cf_fried_chicken')]),
+      2,
+    );
+    expect(brickCheck.hardness).toBeGreaterThanOrEqual(80);
   });
 
   it('picks critiques deterministically and cycles across variants for consecutive seeds', () => {

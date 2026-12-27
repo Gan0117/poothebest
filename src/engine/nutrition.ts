@@ -5,6 +5,7 @@ import type {
   NutritionProfile,
   StoolColorVariant,
   StoolEvaluation,
+  StoolMetrics,
   StoolPassiveEffect,
 } from '../types/game';
 import { FOOD_STATUSES } from '../data/foodStatuses';
@@ -116,6 +117,7 @@ function computeNutritionWithMinHygiene(
     return {
       profile: {
         fiber: 0,
+        protein: 0,
         hydration: 0,
         fat: 0,
         spice: 0,
@@ -127,6 +129,7 @@ function computeNutritionWithMinHygiene(
   }
 
   let fiber = 0;
+  let protein = 0;
   let hydration = 0;
   let fat = 0;
   let spice = 0;
@@ -140,6 +143,7 @@ function computeNutritionWithMinHygiene(
     if (!food) continue;
     const delta = item.statusId ? FOOD_STATUSES[item.statusId].nutritionDelta : null;
     fiber += Math.max(0, food.nutrition.fiber + (delta?.fiber ?? 0));
+    protein += Math.max(0, food.nutrition.protein + (delta?.protein ?? 0));
     hydration += Math.max(0, food.nutrition.hydration + (delta?.hydration ?? 0));
     fat += Math.max(0, food.nutrition.fat + (delta?.fat ?? 0));
     spice += Math.max(0, food.nutrition.spice + (delta?.spice ?? 0));
@@ -153,7 +157,7 @@ function computeNutritionWithMinHygiene(
 
   if (count === 0) {
     return {
-      profile: { fiber: 0, hydration: 0, fat: 0, spice: 0, hygiene: 80, processed: 0 },
+      profile: { fiber: 0, protein: 0, hydration: 0, fat: 0, spice: 0, hygiene: 80, processed: 0 },
       minItemHygiene: 80,
     };
   }
@@ -165,6 +169,7 @@ function computeNutritionWithMinHygiene(
   return {
     profile: {
       fiber,
+      protein,
       hydration,
       fat,
       spice,
@@ -265,6 +270,10 @@ function computeBristolType(
   if (profile.fiber < 14) transit -= 1.7;
   else if (profile.fiber < MIN_DAILY_FIBER) transit -= 1.0;
   else if (profile.fiber > 58) transit += 0.45;
+
+  // High protein with low fiber makes stools denser and firmer.
+  if (profile.protein >= 55 && profile.fiber < MIN_DAILY_FIBER) transit -= 0.85;
+  else if (profile.protein >= 40 && profile.fiber < 24) transit -= 0.45;
 
   if (profile.hydration < 24) transit -= 1.1;
   else if (profile.hydration < 42) transit -= 0.5;
@@ -369,6 +378,46 @@ const COLOR_HEALTH_DELTA: Record<StoolColorVariant, number> = {
   dark: -3,
 };
 
+const BASE_HARDNESS_BY_BRISTOL: Record<BristolType, number> = {
+  1: 94,
+  2: 80,
+  3: 66,
+  4: 50,
+  5: 34,
+  6: 20,
+  7: 8,
+};
+
+export function computeStoolMetrics(
+  profile: NutritionProfile,
+  bristolType: BristolType,
+): StoolMetrics {
+  const fiberIndex = clamp(Math.round((profile.fiber / 50) * 100), 0, 100);
+  const proteinDensity = clamp(Math.round((profile.protein / 75) * 100), 0, 100);
+  const hydrationLevel = clamp(Math.round((profile.hydration / 80) * 100), 0, 100);
+  const oiliness = clamp(Math.round((profile.fat / 70) * 100), 0, 100);
+  const spiciness = clamp(Math.round((profile.spice / 75) * 100), 0, 100);
+  const baseHardness = BASE_HARDNESS_BY_BRISTOL[bristolType];
+  const hardness = clamp(
+    Math.round(
+      baseHardness +
+        (proteinDensity - 50) * 0.14 -
+        (hydrationLevel - 50) * 0.1 -
+        (fiberIndex - 50) * 0.06,
+    ),
+    4,
+    100,
+  );
+  return {
+    fiberIndex,
+    proteinDensity,
+    hydrationLevel,
+    oiliness,
+    spiciness,
+    hardness,
+  };
+}
+
 export interface EvaluateDailyStoolInput {
   consumedFoods: ConsumedFood[];
   minigameResult: MinigameResult;
@@ -451,6 +500,9 @@ export function evaluateDailyStool({
   if (profile.hygiene < 68) rawScore -= 6;
   if (profile.fiber >= 30 && profile.fiber <= 55) rawScore += 5;
   if (profile.hydration >= 45) rawScore += 4;
+  if (profile.protein >= 20 && profile.protein <= 60 && profile.fiber >= MIN_DAILY_FIBER && profile.hydration >= 38) {
+    rawScore += 3;
+  }
   if (profile.fat <= 30 && profile.spice <= 20 && profile.processed <= 25) rawScore += 4;
   if (profile.processed >= 45) rawScore -= 8;
   if (profile.fat >= 55) rawScore -= 7;
@@ -463,6 +515,7 @@ export function evaluateDailyStool({
   }
 
   const healthScore = Math.round(clamp(rawScore, 0, 100));
+  const metrics = computeStoolMetrics(profile, bristolType);
 
   const archetype = resolveStoolArchetype({
     bristolType,
@@ -473,10 +526,11 @@ export function evaluateDailyStool({
     hemorrhoidCount: minigameResult.hemorrhoidCount,
     hemorrhoidTriggered: minigameResult.hemorrhoidTriggered,
     mealsSummary: consumedFoods,
+    metrics,
   });
   const critiqueSeed =
     seed ?? dayNumber * 97 + healthScore * 7 + bristolType * 19 + consumedFoods.length * 31;
-  const critique = pickStoolCritique(archetype.id, critiqueSeed);
+  const critique = pickStoolCritique(archetype.id, critiqueSeed, metrics);
 
   const flushBaseEarnings = computeFlushEarnings(
     bristolType,
@@ -503,6 +557,7 @@ export function evaluateDailyStool({
     bristolType,
     colorVariant,
     healthScore,
+    metrics,
     archetypeId: archetype.id,
     archetypeEmoji: archetype.emoji,
     archetypeBadgeColor: archetype.badgeColor,

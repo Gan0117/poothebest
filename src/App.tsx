@@ -14,9 +14,11 @@ import { FREE_PLAIN_CONGEE } from './data/shops';
 import { getPassiveEffectByCode } from './data/stoolEffects';
 import { resolveStoolArchetype } from './data/stoolStatuses';
 import {
+  aggregateNutrition,
   canGoToToilet,
   checkAf1Triggered,
   computeFlushEarnings,
+  computeStoolMetrics,
   evaluateDailyStool,
   getAppraisalFee,
   getEffectiveFullness,
@@ -84,6 +86,10 @@ function reconcileEvaluationWithServer(
   baseEval: StoolEvaluation,
   record: StoolRecord,
 ): StoolEvaluation {
+  const metrics = computeStoolMetrics(
+    aggregateNutrition(record.mealsSummary),
+    record.bristolType,
+  );
   const archetype = resolveStoolArchetype({
     bristolType: record.bristolType,
     colorVariant: record.colorVariant,
@@ -93,6 +99,7 @@ function reconcileEvaluationWithServer(
     hemorrhoidCount: record.minigameStats?.hemorrhoidCount,
     hemorrhoidTriggered: record.minigameStats?.hemorrhoidTriggered,
     mealsSummary: record.mealsSummary,
+    metrics,
   });
   const passiveEffect = getPassiveEffectByCode(record.passiveEffectCode);
   return {
@@ -100,6 +107,7 @@ function reconcileEvaluationWithServer(
     bristolType: record.bristolType,
     colorVariant: record.colorVariant,
     healthScore: record.healthScore,
+    metrics,
     archetypeId: archetype.id,
     archetypeEmoji: archetype.emoji,
     archetypeBadgeColor: archetype.badgeColor,
@@ -735,6 +743,10 @@ export default function App() {
       setBagBusyId(record.id);
       try {
         const effect = getPassiveEffectByCode(record.passiveEffectCode);
+        const metrics = computeStoolMetrics(
+          aggregateNutrition(record.mealsSummary),
+          record.bristolType,
+        );
         const archetype = resolveStoolArchetype({
           bristolType: record.bristolType,
           colorVariant: record.colorVariant,
@@ -744,6 +756,7 @@ export default function App() {
           hemorrhoidCount: record.minigameStats?.hemorrhoidCount,
           hemorrhoidTriggered: record.minigameStats?.hemorrhoidTriggered,
           mealsSummary: record.mealsSummary,
+          metrics,
         });
         const entry = await equipRankedStool({
           stoolRecordId: record.id,

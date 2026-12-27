@@ -144,6 +144,10 @@ select:focus-visible {
   border: 2px solid rgba(255, 255, 255, 0.12);
   border-radius: 32px;
   box-shadow: 0 24px 60px rgba(5, 8, 22, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -webkit-touch-callout: none;
   overflow: hidden;
 }
 
@@ -982,6 +986,15 @@ select:focus-visible {
   font-weight: 700;
   color: var(--ink-soft);
   margin-bottom: 3px;
+}
+
+input,
+textarea,
+.pop-input {
+  user-select: text;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .pop-input {
@@ -1947,6 +1960,35 @@ select:focus-visible {
 /* =========================================
    Stool Reveal Cutscene (anti-misclick showcase)
    ========================================= */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.metric-chip {
+  background: var(--canvas-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.metric-chip__bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(18, 22, 41, 0.08);
+  overflow: hidden;
+}
+
+.metric-chip__fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
 .reveal-cutscene {
   display: flex;
   flex-direction: column;

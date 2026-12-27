@@ -15,7 +15,11 @@ import {
 } from '../data/i18n';
 import { getPassiveEffectByCode } from '../data/stoolEffects';
 import { resolveStoolArchetype } from '../data/stoolStatuses';
-import { BAG_SLOT_COST_RM } from '../engine/nutrition';
+import {
+  aggregateNutrition,
+  BAG_SLOT_COST_RM,
+  computeStoolMetrics,
+} from '../engine/nutrition';
 import type {
   BristolType,
   Language,
@@ -224,6 +228,10 @@ export function BagModal({
               );
               const bristol = getBristolInfo(record.bristolType);
               const effect = getPassiveEffectByCode(record.passiveEffectCode);
+              const metrics = computeStoolMetrics(
+                aggregateNutrition(record.mealsSummary),
+                record.bristolType,
+              );
               const archetype = resolveStoolArchetype({
                 bristolType: record.bristolType,
                 colorVariant: record.colorVariant,
@@ -233,6 +241,7 @@ export function BagModal({
                 hemorrhoidCount: record.minigameStats?.hemorrhoidCount,
                 hemorrhoidTriggered: record.minigameStats?.hemorrhoidTriggered,
                 mealsSummary: record.mealsSummary,
+                metrics,
               });
               const critiqueText = lang === 'zh' ? record.critiqueZh : record.critiqueEn;
 
@@ -290,6 +299,15 @@ export function BagModal({
                           <div style={{ fontSize: '0.72rem', color: 'var(--ink-soft)', marginTop: 2 }}>
                             {lang === 'zh' ? bristol.tierZh : bristol.tierEn} • ✨{' '}
                             {lang === 'zh' ? effect.labelZh : effect.labelEn}
+                          </div>
+                          <div
+                            className="row-center tabular"
+                            style={{ flexWrap: 'wrap', gap: 4, marginTop: 4, fontSize: '0.64rem', fontWeight: 700, color: 'var(--ink-soft)' }}
+                          >
+                            <span className="pill" style={{ padding: '1px 6px' }}>🥬{metrics.fiberIndex}%</span>
+                            <span className="pill" style={{ padding: '1px 6px' }}>🥩{metrics.proteinDensity}%</span>
+                            <span className="pill" style={{ padding: '1px 6px' }}>💧{metrics.hydrationLevel}%</span>
+                            <span className="pill" style={{ padding: '1px 6px' }}>🪨{metrics.hardness}</span>
                           </div>
                           {critiqueText && (
                             <p

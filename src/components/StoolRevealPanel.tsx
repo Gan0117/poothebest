@@ -192,6 +192,31 @@ export function StoolRevealPanel({
                 <p className="muted" style={{ margin: '3px 0 0', fontSize: '0.78rem', lineHeight: 1.35 }}>
                   {lang === 'zh' ? evaluation.archetypeTaglineZh : evaluation.archetypeTaglineEn}
                 </p>
+                {evaluation.metrics && (
+                  <div className="metrics-grid tabular" aria-label={lang === 'zh' ? '成分检测报告' : 'Lab metrics'}>
+                    {[
+                      { icon: '🥬', label: lang === 'zh' ? '纤维' : 'Fiber', value: evaluation.metrics.fiberIndex, unit: '%', color: '#00B894' },
+                      { icon: '🥩', label: lang === 'zh' ? '蛋白' : 'Protein', value: evaluation.metrics.proteinDensity, unit: '%', color: '#C05621' },
+                      { icon: '💧', label: lang === 'zh' ? '水分' : 'Water', value: evaluation.metrics.hydrationLevel, unit: '%', color: '#3B82F6' },
+                      { icon: '🧈', label: lang === 'zh' ? '油脂' : 'Oil', value: evaluation.metrics.oiliness, unit: '%', color: '#D97706' },
+                      { icon: '🌶️', label: lang === 'zh' ? '辣度' : 'Spice', value: evaluation.metrics.spiciness, unit: '%', color: '#E11D48' },
+                      { icon: '🪨', label: lang === 'zh' ? '硬度' : 'Hardness', value: evaluation.metrics.hardness, unit: '', color: '#475569' },
+                    ].map((m) => (
+                      <div key={m.label} className="metric-chip">
+                        <div className="row-between" style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--ink-soft)' }}>
+                          <span>{m.icon} {m.label}</span>
+                          <span style={{ color: 'var(--ink)' }}>{m.value}{m.unit}</span>
+                        </div>
+                        <div className="metric-chip__bar">
+                          <div
+                            className="metric-chip__fill"
+                            style={{ width: `${m.value}%`, backgroundColor: m.color }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </>
             ) : (
               <>

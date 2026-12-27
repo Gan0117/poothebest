@@ -23,7 +23,7 @@ export const FOOD_STATUSES: Record<FoodStatusId, FoodStatusMeta> = {
     badgeColor: '#2E8B57',
     priceMultiplier: 1.0,
     fullnessDelta: 0,
-    nutritionDelta: { fiber: 2, hydration: 3, fat: 0, spice: 0, hygiene: 15, processed: -5 },
+    nutritionDelta: { fiber: 2, protein: 0, hydration: 3, fat: 0, spice: 0, hygiene: 15, processed: -5 },
   },
   extra_spicy: {
     id: 'extra_spicy',
@@ -34,7 +34,7 @@ export const FOOD_STATUSES: Record<FoodStatusId, FoodStatusMeta> = {
     badgeColor: '#D93B2B',
     priceMultiplier: 1.05,
     fullnessDelta: 2,
-    nutritionDelta: { fiber: 0, hydration: -4, fat: 5, spice: 35, hygiene: -5, processed: 0 },
+    nutritionDelta: { fiber: 0, protein: 0, hydration: -4, fat: 5, spice: 35, hygiene: -5, processed: 0 },
   },
   extra_oily: {
     id: 'extra_oily',
@@ -45,7 +45,7 @@ export const FOOD_STATUSES: Record<FoodStatusId, FoodStatusMeta> = {
     badgeColor: '#D69A1C',
     priceMultiplier: 1.0,
     fullnessDelta: 10,
-    nutritionDelta: { fiber: 0, hydration: -3, fat: 28, spice: 0, hygiene: -6, processed: 8 },
+    nutritionDelta: { fiber: 0, protein: 0, hydration: -3, fat: 28, spice: 0, hygiene: -6, processed: 8 },
   },
   near_expiry: {
     id: 'near_expiry',
@@ -56,7 +56,7 @@ export const FOOD_STATUSES: Record<FoodStatusId, FoodStatusMeta> = {
     badgeColor: '#7B3F9E',
     priceMultiplier: 0.5,
     fullnessDelta: 0,
-    nutritionDelta: { fiber: -2, hydration: -2, fat: 5, spice: 0, hygiene: -42, processed: 18 },
+    nutritionDelta: { fiber: -2, protein: -2, hydration: -2, fat: 5, spice: 0, hygiene: -42, processed: 18 },
   },
   boss_special: {
     id: 'boss_special',
@@ -67,7 +67,7 @@ export const FOOD_STATUSES: Record<FoodStatusId, FoodStatusMeta> = {
     badgeColor: '#E68A2E',
     priceMultiplier: 1.1,
     fullnessDelta: 5,
-    nutritionDelta: { fiber: 10, hydration: 6, fat: 0, spice: 3, hygiene: 10, processed: -4 },
+    nutritionDelta: { fiber: 10, protein: 4, hydration: 6, fat: 0, spice: 3, hygiene: 10, processed: -4 },
   },
   overnight: {
     id: 'overnight',
@@ -78,7 +78,7 @@ export const FOOD_STATUSES: Record<FoodStatusId, FoodStatusMeta> = {
     badgeColor: '#5B6B7A',
     priceMultiplier: 0.8,
     fullnessDelta: -2,
-    nutritionDelta: { fiber: -1, hydration: -5, fat: 4, spice: 0, hygiene: -22, processed: 12 },
+    nutritionDelta: { fiber: -1, protein: 0, hydration: -5, fat: 4, spice: 0, hygiene: -22, processed: 12 },
   },
 };
 

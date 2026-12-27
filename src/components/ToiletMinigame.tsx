@@ -32,6 +32,7 @@ export function ToiletMinigame({
   const [pressing, setPressing] = useState(false);
 
   const pressedRef = useRef(false);
+  const pushBtnRef = useRef<HTMLButtonElement | null>(null);
   const stateRef = useRef<ToiletGaugeState>(gauge);
   const finishedRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
@@ -96,13 +97,47 @@ export function ToiletMinigame({
     };
     const onBlur = () => setPressed(false);
 
+    // Block iOS WebKit long-press selection handles from snapping onto nearby HUD text.
+    window.getSelection()?.removeAllRanges();
+    const preventSelect = (e: Event) => e.preventDefault();
+    window.addEventListener('selectstart', preventSelect);
+
     window.addEventListener('keydown', onKeyDown, { passive: false });
     window.addEventListener('keyup', onKeyUp, { passive: false });
     window.addEventListener('blur', onBlur);
     return () => {
+      window.removeEventListener('selectstart', preventSelect);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+    };
+  }, [setPressed]);
+
+  // Attach native non-passive touch listeners so iOS Safari/Chrome iOS cannot trigger callouts.
+  useEffect(() => {
+    const btn = pushBtnRef.current;
+    if (!btn) return;
+    const onTouchStart = (e: TouchEvent) => {
+      e.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      setPressed(true);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      e.preventDefault();
+      setPressed(false);
+    };
+    btn.addEventListener('touchstart', onTouchStart, { passive: false });
+    btn.addEventListener('touchmove', onTouchMove, { passive: false });
+    btn.addEventListener('touchend', onTouchEnd, { passive: false });
+    btn.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    return () => {
+      btn.removeEventListener('touchstart', onTouchStart);
+      btn.removeEventListener('touchmove', onTouchMove);
+      btn.removeEventListener('touchend', onTouchEnd);
+      btn.removeEventListener('touchcancel', onTouchEnd);
     };
   }, [setPressed]);
 
@@ -291,6 +326,7 @@ export function ToiletMinigame({
       {/* Oversized Sambal-Coral Arcade Push Pad */}
       <div className="stack-xs" style={{ marginTop: 2 }}>
         <button
+          ref={pushBtnRef}
           type="button"
           draggable={false}
           className={`push-pad ${pressing ? 'push-pad--pressing' : ''} ${
@@ -300,6 +336,7 @@ export function ToiletMinigame({
           onContextMenu={(e) => e.preventDefault()}
           onDragStart={(e) => e.preventDefault()}
           onPointerDown={(e) => {
+            if (e.pointerType === 'touch') return;
             e.preventDefault();
             try {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -308,9 +345,18 @@ export function ToiletMinigame({
             }
             setPressed(true);
           }}
-          onPointerUp={() => setPressed(false)}
-          onPointerLeave={() => setPressed(false)}
-          onPointerCancel={() => setPressed(false)}
+          onPointerUp={(e) => {
+            if (e.pointerType === 'touch') return;
+            setPressed(false);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'touch') return;
+            setPressed(false);
+          }}
+          onPointerCancel={(e) => {
+            if (e.pointerType === 'touch') return;
+            setPressed(false);
+          }}
           aria-pressed={pressing}
         >
           <span style={{ pointerEvents: 'none' }}>{t.minigame.pushBtn} 💪</span>

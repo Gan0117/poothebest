@@ -3,6 +3,7 @@ import type {
   ConsumedFood,
   StoolArchetypeId,
   StoolColorVariant,
+  StoolMetrics,
 } from '../types/game';
 
 export interface StoolArchetype {
@@ -33,6 +34,7 @@ export interface ResolveArchetypeInput {
   hemorrhoidCount?: number;
   hemorrhoidTriggered?: boolean;
   mealsSummary?: ConsumedFood[];
+  metrics?: StoolMetrics;
 }
 
 export const STOOL_ARCHETYPES: Record<StoolArchetypeId, StoolArchetype> = {
@@ -233,6 +235,28 @@ export const STOOL_ARCHETYPES: Record<StoolArchetypeId, StoolArchetype> = {
     nameZh: '猛男铁血战损王',
     taglineEn: 'Decent shape, heroic stubbornness, and way too much pushing!',
     taglineZh: '外形勉强体面，但这股拼命用力的战损气息让人心疼。',
+  },
+  protein_brick: {
+    id: 'protein_brick',
+    emoji: '🥩',
+    badgeColor: '#7B341E',
+    badgeEn: 'Protein Brick',
+    badgeZh: '铁血蛋白砖',
+    nameEn: 'Dense Carnivore Protein Brick',
+    nameZh: '纯肉铁血蛋白砖',
+    taglineEn: 'Heavy meat & low greens compacted this into a rock-solid brick!',
+    taglineZh: '满肚肉蛋蛋白却缺青菜，硬生生压成一块高密度建筑砖。',
+  },
+  fiber_monument: {
+    id: 'fiber_monument',
+    emoji: '🥦',
+    badgeColor: '#1E6E46',
+    badgeEn: 'Fiber Pillar',
+    badgeZh: '高纤巨柱',
+    nameEn: 'High-Fiber Emerald Monument',
+    nameZh: '高纤绿林纪念碑',
+    taglineEn: 'Towering veggie fiber and hydration built an admirable structure.',
+    taglineZh: '满满蔬菜纤维与充足水分联手，塑出结实漂亮的绿林巨柱！',
   },
 };
 
@@ -471,7 +495,70 @@ export const STOOL_CRITIQUES: StoolCritiqueEntry[] = [
     en: 'Brave push, bruised dignity! Please treat your poor rear end like delicate dim sum during the next six seconds.',
     zh: '勇气可嘉，屁股惨烈！下次六秒挑战拜托像端虾饺一样温柔发力，别再硬杠啦。',
   },
+  // protein_brick (2)
+  {
+    id: 'protein_brick_1',
+    archetypeId: 'protein_brick',
+    en: 'My goodness, pure gym-bro density! All that roast meat without greens welded a structural masonry brick.',
+    zh: '我的天，健身教练看了都喊硬核！满肚子烤肉炸鸡没配青菜，直接压出了一块实心红砖！',
+  },
+  {
+    id: 'protein_brick_2',
+    archetypeId: 'protein_brick',
+    en: 'High protein, zero leafy rescue! Your stool practically passed a civil engineering load test.',
+    zh: '蛋白质爆表却少吃菜，这硬度简直能直接拿去盖双峰塔地基啦！',
+  },
+  // fiber_monument (2)
+  {
+    id: 'fiber_monument_1',
+    archetypeId: 'fiber_monument',
+    en: 'OH! What botanical architecture! Crisp veg fiber and hydration forged an effortlessly sturdy monument.',
+    zh: '哇喔！植物学建筑奇迹！满满蔬菜纤维配上充足水分，塑造出又稳又顺的绿林巨柱！',
+  },
+  {
+    id: 'fiber_monument_2',
+    archetypeId: 'fiber_monument',
+    en: 'Bravo, veggie champion! My monocle salutes the sheer fiber bulk and smooth hydraulic balance.',
+    zh: '高纤冠军请受我一拜！纤维扎实又水润平衡，我这副单边眼镜都在为你反光！',
+  },
 ];
+
+export function formatMetricDiagnosis(metrics: StoolMetrics): { en: string; zh: string } {
+  if (metrics.proteinDensity >= 72 && metrics.fiberIndex < 55) {
+    return {
+      en: `Data: Protein ${metrics.proteinDensity}% vs Fiber ${metrics.fiberIndex}% (Hardness ${metrics.hardness}) — meat-heavy density made it extra firm.`,
+      zh: `检测：蛋白 ${metrics.proteinDensity}% vs 纤维 ${metrics.fiberIndex}%（硬度 ${metrics.hardness}），肉多菜少所以特别硬实。`,
+    };
+  }
+  if (metrics.spiciness >= 65) {
+    return {
+      en: `Data: Spice ${metrics.spiciness}%, Hydration ${metrics.hydrationLevel}% — blazing heat sped up the exit!`,
+      zh: `检测：辣度 ${metrics.spiciness}%、水分 ${metrics.hydrationLevel}%，火辣刺激直接拉快肠胃车速！`,
+    };
+  }
+  if (metrics.oiliness >= 68) {
+    return {
+      en: `Data: Oil ${metrics.oiliness}%, Hardness ${metrics.hardness} — heavy grease turned it slippery and soft.`,
+      zh: `检测：油脂 ${metrics.oiliness}%、硬度 ${metrics.hardness}，重油炸物让它变得油滑偏软。`,
+    };
+  }
+  if (metrics.fiberIndex >= 80 && metrics.hydrationLevel >= 55) {
+    return {
+      en: `Data: Fiber ${metrics.fiberIndex}%, Water ${metrics.hydrationLevel}%, Hardness ${metrics.hardness} — leafy veg gave crisp structure!`,
+      zh: `检测：纤维 ${metrics.fiberIndex}%、水分 ${metrics.hydrationLevel}%、硬度 ${metrics.hardness}，蔬菜给足了漂亮支撑！`,
+    };
+  }
+  if (metrics.hydrationLevel < 35) {
+    return {
+      en: `Data: Water ${metrics.hydrationLevel}%, Hardness ${metrics.hardness} — low hydration baked it noticeably dry.`,
+      zh: `检测：水分仅 ${metrics.hydrationLevel}%、硬度 ${metrics.hardness}，严重缺水让成品干硬费劲。`,
+    };
+  }
+  return {
+    en: `Data: Fiber ${metrics.fiberIndex}% • Protein ${metrics.proteinDensity}% • Water ${metrics.hydrationLevel}% • Hardness ${metrics.hardness}.`,
+    zh: `检测：纤维 ${metrics.fiberIndex}%・蛋白 ${metrics.proteinDensity}%・水分 ${metrics.hydrationLevel}%・硬度 ${metrics.hardness}。`,
+  };
+}
 
 export function resolveStoolArchetype({
   bristolType,
@@ -481,6 +568,7 @@ export function resolveStoolArchetype({
   hemorrhoidCount = 0,
   hemorrhoidTriggered = false,
   mealsSummary = [],
+  metrics,
 }: ResolveArchetypeInput): StoolArchetype {
   const hasRiskyStatus = mealsSummary.some(
     (m) => m.statusId === 'near_expiry' || m.statusId === 'overnight',
@@ -533,6 +621,29 @@ export function resolveStoolArchetype({
     return STOOL_ARCHETYPES.cili_inferno;
   }
 
+  if (
+    metrics &&
+    metrics.fiberIndex >= 85 &&
+    metrics.hydrationLevel >= 60 &&
+    bristolType >= 3 &&
+    bristolType <= 5 &&
+    !af1Triggered &&
+    !hemorrhoidTriggered
+  ) {
+    return STOOL_ARCHETYPES.fiber_monument;
+  }
+
+  if (
+    metrics &&
+    metrics.proteinDensity >= 72 &&
+    metrics.fiberIndex < 52 &&
+    bristolType <= 3 &&
+    !af1Triggered &&
+    !hemorrhoidTriggered
+  ) {
+    return STOOL_ARCHETYPES.protein_brick;
+  }
+
   if (colorVariant === 'pale') {
     return STOOL_ARCHETYPES.ghost_latte;
   }
@@ -565,9 +676,17 @@ export function resolveStoolArchetype({
 export function pickStoolCritique(
   archetypeId: StoolArchetypeId,
   seed: number,
+  metrics?: StoolMetrics,
 ): StoolCritiqueEntry {
   const matches = STOOL_CRITIQUES.filter((entry) => entry.archetypeId === archetypeId);
   const pool = matches.length > 0 ? matches : STOOL_CRITIQUES;
   const idx = Math.abs(Math.floor(seed)) % pool.length;
-  return pool[idx];
+  const base = pool[idx];
+  if (!metrics) return base;
+  const diag = formatMetricDiagnosis(metrics);
+  return {
+    ...base,
+    en: `${base.en} ${diag.en}`,
+    zh: `${base.zh} ${diag.zh}`,
+  };
 }
