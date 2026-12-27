@@ -1,0 +1,414 @@
+import type {
+  BristolType,
+  ConsumedFood,
+  MinigameResult,
+  NutritionProfile,
+  StoolColorVariant,
+  StoolEvaluation,
+  StoolPassiveEffect,
+} from '../types/game';
+import { FOOD_STATUSES } from '../data/foodStatuses';
+import { getCritique } from '../data/i18n';
+import { getFoodById } from '../data/shops';
+import { rollStoolPassiveEffect } from '../data/stoolEffects';
+
+export const BASE_MAX_FULLNESS = 100;
+export const AF1_MAX_FULLNESS = 70;
+export const BASE_APPRAISAL_FEE = 12;
+export const STARTING_MONEY = 30;
+
+const MIN_DAILY_FIBER = 22;
+
+const GREEN_FOOD_IDS = new Set([
+  'cf_kangkong',
+  'jp_matcha',
+  'jp_edamame_miso',
+  'w_caesar_salad',
+  'cr_bean_sprouts',
+]);
+
+const DARK_FOOD_IDS = new Set([
+  'mamak_milo_ais',
+  'sm_chocolate_biscuits',
+  'sm_soft_drink',
+  'mamak_teh_tarik',
+]);
+
+const PALE_FOOD_IDS = new Set([
+  'sm_milk',
+  'w_carbonara',
+  'w_mushroom_soup',
+]);
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function getMaxFullness(
+  debuffAf1: boolean,
+  activeEffect?: StoolPassiveEffect | null,
+): number {
+  const base = debuffAf1 ? AF1_MAX_FULLNESS : BASE_MAX_FULLNESS;
+  const bonus = activeEffect?.code === 'max_fullness_plus_10' ? activeEffect.value : 0;
+  return base + bonus;
+}
+
+export function getAppraisalFee(activeEffect?: StoolPassiveEffect | null): number {
+  if (activeEffect?.code === 'appraisal_discount_15pct') {
+    return round2(BASE_APPRAISAL_FEE * (1 - activeEffect.value / 100));
+  }
+  return BASE_APPRAISAL_FEE;
+}
+
+export function getEffectiveFullness(consumedFoods: ConsumedFood[]): number {
+  let total = 0;
+  for (const item of consumedFoods) {
+    const food = getFoodById(item.foodId);
+    if (!food) continue;
+    const statusDelta = item.statusId ? FOOD_STATUSES[item.statusId].fullnessDelta : 0;
+    total += Math.max(1, food.fullness + statusDelta);
+  }
+  return total;
+}
+
+function computeNutritionWithMinHygiene(
+  consumedFoods: ConsumedFood[],
+  activeEffect?: StoolPassiveEffect | null,
+): { profile: NutritionProfile; minItemHygiene: number } {
+  if (consumedFoods.length === 0) {
+    return {
+      profile: {
+        fiber: 0,
+        hydration: 0,
+        fat: 0,
+        spice: 0,
+        hygiene: 80,
+        processed: 0,
+      },
+      minItemHygiene: 80,
+    };
+  }
+
+  let fiber = 0;
+  let hydration = 0;
+  let fat = 0;
+  let spice = 0;
+  let processed = 0;
+  let hygieneSum = 0;
+  let minItemHygiene = 100;
+  let count = 0;
+
+  for (const item of consumedFoods) {
+    const food = getFoodById(item.foodId);
+    if (!food) continue;
+    const delta = item.statusId ? FOOD_STATUSES[item.statusId].nutritionDelta : null;
+    fiber += Math.max(0, food.nutrition.fiber + (delta?.fiber ?? 0));
+    hydration += Math.max(0, food.nutrition.hydration + (delta?.hydration ?? 0));
+    fat += Math.max(0, food.nutrition.fat + (delta?.fat ?? 0));
+    spice += Math.max(0, food.nutrition.spice + (delta?.spice ?? 0));
+    processed += Math.max(0, food.nutrition.processed + (delta?.processed ?? 0));
+
+    const itemHygiene = clamp(food.nutrition.hygiene + (delta?.hygiene ?? 0), 0, 100);
+    hygieneSum += itemHygiene;
+    minItemHygiene = Math.min(minItemHygiene, itemHygiene);
+    count += 1;
+  }
+
+  if (count === 0) {
+    return {
+      profile: { fiber: 0, hydration: 0, fat: 0, spice: 0, hygiene: 80, processed: 0 },
+      minItemHygiene: 80,
+    };
+  }
+
+  if (activeEffect?.code === 'fiber_boost_10pct') {
+    fiber = Math.round(fiber * (1 + activeEffect.value / 100) * 10) / 10;
+  }
+
+  return {
+    profile: {
+      fiber,
+      hydration,
+      fat,
+      spice,
+      hygiene: Math.round(hygieneSum / count),
+      processed,
+    },
+    minItemHygiene,
+  };
+}
+
+export function aggregateNutrition(
+  consumedFoods: ConsumedFood[],
+  activeEffect?: StoolPassiveEffect | null,
+): NutritionProfile {
+  return computeNutritionWithMinHygiene(consumedFoods, activeEffect).profile;
+}
+
+export function checkAf1Triggered(
+  consumedFoods: ConsumedFood[],
+  activeEffect?: StoolPassiveEffect | null,
+): boolean {
+  if (consumedFoods.length === 0) return false;
+  const { profile, minItemHygiene } = computeNutritionWithMinHygiene(consumedFoods, activeEffect);
+  const shielded = activeEffect?.code === 'af1_shield';
+
+  const avgHygieneFloor = shielded ? 38 : 50;
+  const singleHygieneFloor = shielded ? 12 : 24;
+  const spiceBombLimit = shielded ? 120 : 95;
+  const comboSpiceLimit = shielded ? 95 : 75;
+  const comboFatLimit = shielded ? 85 : 65;
+
+  if (profile.hygiene < avgHygieneFloor) return true;
+  if (minItemHygiene <= singleHygieneFloor) return true;
+  if (profile.spice >= spiceBombLimit) return true;
+  if (profile.spice >= comboSpiceLimit && profile.fat >= comboFatLimit) return true;
+  return false;
+}
+
+export function checkAf2LowFiber(
+  consumedFoods: ConsumedFood[],
+  activeEffect?: StoolPassiveEffect | null,
+): boolean {
+  if (consumedFoods.length === 0) return true;
+  const profile = aggregateNutrition(consumedFoods, activeEffect);
+  return profile.fiber < MIN_DAILY_FIBER;
+}
+
+function determineColorVariant(
+  consumedFoods: ConsumedFood[],
+  profile: NutritionProfile,
+  hemorrhoidTriggered: boolean,
+): StoolColorVariant {
+  if (hemorrhoidTriggered || profile.spice >= 65) {
+    return 'red';
+  }
+
+  let greenCount = 0;
+  let darkCount = 0;
+  let paleCount = 0;
+  let overnightCount = 0;
+
+  for (const item of consumedFoods) {
+    if (GREEN_FOOD_IDS.has(item.foodId)) greenCount += 1;
+    if (DARK_FOOD_IDS.has(item.foodId)) darkCount += 1;
+    if (PALE_FOOD_IDS.has(item.foodId)) paleCount += 1;
+    if (item.statusId === 'overnight') overnightCount += 1;
+  }
+
+  if (greenCount >= 2 || (greenCount >= 1 && profile.fat < 45 && profile.spice < 35)) {
+    return 'green';
+  }
+  if (profile.fat >= 52) {
+    return 'yellow';
+  }
+  if (darkCount >= 2 || (darkCount >= 1 && overnightCount >= 1) || overnightCount >= 2) {
+    return 'dark';
+  }
+  if (paleCount >= 2 && profile.fiber < 28 && profile.spice < 20) {
+    return 'pale';
+  }
+  return 'brown';
+}
+
+function computeBristolType(
+  consumedFoods: ConsumedFood[],
+  profile: NutritionProfile,
+  minigameResult: MinigameResult,
+  af1Triggered: boolean,
+  prevAf2Debuff: boolean,
+): BristolType {
+  if (consumedFoods.length === 0) {
+    return prevAf2Debuff ? 1 : 2;
+  }
+
+  let transit = 4.0;
+
+  if (profile.fiber < 12) transit -= 1.6;
+  else if (profile.fiber < MIN_DAILY_FIBER) transit -= 0.9;
+  else if (profile.fiber > 58) transit += 0.4;
+
+  if (profile.hydration < 18) transit -= 0.9;
+  else if (profile.hydration < 34) transit -= 0.4;
+  else if (profile.hydration > 90) transit += 0.25;
+
+  if (profile.processed >= 60) transit -= 0.8;
+  else if (profile.processed >= 38) transit -= 0.4;
+
+  if (profile.fat >= 78) transit += 1.6;
+  else if (profile.fat >= 54) transit += 0.9;
+  else if (profile.fat >= 42) transit += 0.3;
+
+  if (profile.spice >= 75) transit += 1.6;
+  else if (profile.spice >= 45) transit += 0.9;
+  else if (profile.spice >= 28) transit += 0.35;
+
+  if (prevAf2Debuff) transit -= 0.9;
+
+  const totalSec =
+    minigameResult.underSec + minigameResult.perfectSec + minigameResult.overSec || 10;
+  const underRatio = minigameResult.underSec / totalSec;
+  const perfectRatio = minigameResult.perfectSec / totalSec;
+  const overRatio = minigameResult.overSec / totalSec;
+
+  if (underRatio >= 0.6) transit -= 0.8;
+  else if (overRatio >= 0.5 && !af1Triggered) transit += 0.35;
+
+  if (perfectRatio >= 0.6 && !af1Triggered) {
+    transit += (4.0 - transit) * 0.35;
+  }
+
+  if (af1Triggered) {
+    const severe =
+      profile.hygiene < 28 ||
+      (profile.spice >= 85 && profile.fat >= 65) ||
+      profile.spice >= 115;
+    transit = Math.max(transit, severe ? 6.7 : 6.0);
+  }
+
+  return clamp(Math.round(transit), 1, 7) as BristolType;
+}
+
+const BRISTOL_HEALTH_BASE: Record<BristolType, number> = {
+  1: 22,
+  2: 44,
+  3: 68,
+  4: 80,
+  5: 65,
+  6: 30,
+  7: 14,
+};
+
+const BRISTOL_FLUSH_BASE: Record<BristolType, number> = {
+  1: 6,
+  2: 10,
+  3: 17,
+  4: 22,
+  5: 16,
+  6: 8,
+  7: 4,
+};
+
+const COLOR_HEALTH_DELTA: Record<StoolColorVariant, number> = {
+  brown: 2,
+  green: 1,
+  yellow: -2,
+  pale: -4,
+  red: -5,
+  dark: -3,
+};
+
+export interface EvaluateDailyStoolInput {
+  consumedFoods: ConsumedFood[];
+  minigameResult: MinigameResult;
+  prevAf2Debuff: boolean;
+  activeEffect?: StoolPassiveEffect | null;
+  rankBonusPct?: number;
+  dayNumber: number;
+  seed?: number;
+}
+
+export function evaluateDailyStool({
+  consumedFoods,
+  minigameResult,
+  prevAf2Debuff,
+  activeEffect = null,
+  rankBonusPct = 0,
+  dayNumber,
+  seed,
+}: EvaluateDailyStoolInput): StoolEvaluation {
+  const { profile } = computeNutritionWithMinHygiene(consumedFoods, activeEffect);
+  const af1Triggered = checkAf1Triggered(consumedFoods, activeEffect);
+  const af2Triggered = checkAf2LowFiber(consumedFoods, activeEffect);
+
+  const bristolType = computeBristolType(
+    consumedFoods,
+    profile,
+    minigameResult,
+    af1Triggered,
+    prevAf2Debuff,
+  );
+  const colorVariant = determineColorVariant(
+    consumedFoods,
+    profile,
+    minigameResult.hemorrhoidTriggered,
+  );
+
+  const totalSec =
+    minigameResult.underSec + minigameResult.perfectSec + minigameResult.overSec || 10;
+  const perfectRatio = minigameResult.perfectSec / totalSec;
+
+  let rawScore = BRISTOL_HEALTH_BASE[bristolType];
+  rawScore += Math.round(perfectRatio * 18);
+  rawScore -= Math.min(18, minigameResult.hemorrhoidCount * 6);
+  rawScore += COLOR_HEALTH_DELTA[colorVariant];
+
+  if (profile.hygiene >= 80) rawScore += 4;
+  if (profile.fiber >= 25 && profile.fiber <= 55) rawScore += 3;
+  if (profile.hydration >= 40) rawScore += 3;
+  if (profile.processed >= 60) rawScore -= 6;
+  if (af1Triggered) rawScore -= 12;
+  if (prevAf2Debuff) rawScore -= 6;
+
+  if (activeEffect?.code === 'health_plus_3' || activeEffect?.code === 'health_plus_5') {
+    rawScore += activeEffect.value;
+  }
+
+  const healthScore = Math.round(clamp(rawScore, 0, 100));
+
+  const { stoolNameEn, stoolNameZh, critiqueEn, critiqueZh } = getCritique(
+    bristolType,
+    colorVariant,
+    af1Triggered,
+    af2Triggered,
+    minigameResult.hemorrhoidTriggered,
+  );
+
+  let flushBaseEarnings =
+    BRISTOL_FLUSH_BASE[bristolType] * (0.75 + (healthScore / 100) * 0.55);
+  if (rankBonusPct > 0) {
+    flushBaseEarnings *= 1 + rankBonusPct / 100;
+  }
+  if (
+    activeEffect?.code === 'flush_bonus_5pct' ||
+    activeEffect?.code === 'flush_bonus_8pct'
+  ) {
+    flushBaseEarnings *= 1 + activeEffect.value / 100;
+  }
+  flushBaseEarnings = round2(flushBaseEarnings);
+
+  const appraisalFee = getAppraisalFee(activeEffect);
+  const passiveSeed = seed ?? dayNumber * 7919 + healthScore * 13 + bristolType * 41;
+  const passiveEffect = rollStoolPassiveEffect(
+    bristolType,
+    healthScore,
+    colorVariant,
+    passiveSeed,
+  );
+
+  const hasSparkles = bristolType === 4 && healthScore >= 82;
+  const hasSteam = colorVariant === 'red' || profile.spice >= 45 || bristolType >= 6;
+  const hasFlies = bristolType === 1 || bristolType >= 6 || af1Triggered || healthScore < 35;
+
+  return {
+    bristolType,
+    colorVariant,
+    healthScore,
+    stoolNameEn,
+    stoolNameZh,
+    critiqueEn,
+    critiqueZh,
+    af1Triggered,
+    af2Triggered,
+    flushBaseEarnings,
+    appraisalFee,
+    passiveEffect,
+    hasSteam,
+    hasFlies,
+    hasSparkles,
+  };
+}
