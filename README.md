@@ -34,8 +34,8 @@ Set in 2020s Malaysia, **PooTheBest** puts you in front of your cozy terrace hom
 - **Backend:** Supabase (Auth + Postgres + Row Level Security + Realtime WebSocket)
 - **Security Controls:**
   - Strict **RLS** on `profiles`, `stool_records`, and `rankings` (`user_id` PK guarantees 1 active ranked stool per user).
-  - Column-level grants block direct client edits to `money`, `current_day`, `bag_capacity`, and debuffs.
-  - **Server-authoritative economy RPCs** (`complete_day_stool`, `flush_bag_stool`, `appraise_bag_stool`, `upgrade_bag_capacity`, `save_stool_to_bag`, `remove_stool_from_bag`, `equip_ranked_stool`) compute flush payouts, rank bonuses, passive buffs, and appraisal fees on Postgres using `FOR UPDATE` row locks — tampered client amounts are ignored.
+  - **Column-level grants** block direct client edits to `money`, `current_day`, `daily_meals`, `bag_capacity`, and debuffs.
+  - **Server-authoritative food & economy RPCs** (`buy_food`, `complete_day_stool`, `flush_bag_stool`, `appraise_bag_stool`, `upgrade_bag_capacity`, `save_stool_to_bag`, `remove_stool_from_bag`, `equip_ranked_stool`) persist mid-day meals inside `profiles.daily_meals`, validate prices/fullness/1-congee-per-day cap, evaluate Bristol Type, health score, stomach upset/constipation flags, passive buffs, flush payouts, and appraisal fees directly inside Postgres using `private.food_catalog` and `FOR UPDATE` row locks — tampered client amounts or scores are ignored.
   - Zero secrets, database passwords, or `service_role` keys committed to git. Only public `VITE_SUPABASE_URL` and publishable key are used client-side.
 
 ---

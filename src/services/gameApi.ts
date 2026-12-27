@@ -1,11 +1,21 @@
 import type { Session } from '@supabase/supabase-js';
+import { getEffectiveFoodPrice, FOOD_STATUSES } from '../data/foodStatuses';
+import { getFoodById } from '../data/shops';
+import {
+  getEffectiveFullness,
+  getMaxFullness,
+  hasEatenCongeeToday,
+} from '../engine/nutrition';
+import { getPassiveEffectByCode } from '../data/stoolEffects';
 import { supabase } from '../lib/supabase';
 import type {
   AvatarConfig,
   BristolType,
   ConsumedFood,
+  FoodStatusId,
   Gender,
   Language,
+  MealSlot,
   MinigameResult,
   PassiveEffectCode,
   PlayerProfile,
@@ -38,6 +48,7 @@ interface ProfileRow {
   language: Language;
   money: number | string;
   current_day: number;
+  daily_meals?: ConsumedFood[] | null;
   bag_capacity?: number;
   onboarding_completed: boolean;
   debuff_af1_max_fullness: boolean;
@@ -164,6 +175,7 @@ function mapProfileRow(row: ProfileRow, isGuest: boolean): PlayerProfile {
     language: row.language,
     money: Number(row.money),
     currentDay: Number(row.current_day),
+    dailyMeals: Array.isArray(row.daily_meals) ? row.daily_meals : [],
     bagCapacity: Number(row.bag_capacity ?? 5),
     onboardingCompleted: Boolean(row.onboarding_completed),
     debuffAf1MaxFullness: Boolean(row.debuff_af1_max_fullness),
@@ -232,6 +244,7 @@ function readGuestState(): GuestState | null {
     return {
       profile: {
         ...parsed.profile,
+        dailyMeals: Array.isArray(parsed.profile.dailyMeals) ? parsed.profile.dailyMeals : [],
         bagCapacity: Number(parsed.profile.bagCapacity ?? 5),
       },
       records: Array.isArray(parsed.records)
@@ -568,6 +581,7 @@ export async function signInAsGuest(
         language,
         money: 30,
         currentDay: 1,
+        dailyMeals: [],
         bagCapacity: 5,
         onboardingCompleted: false,
         debuffAf1MaxFullness: false,
@@ -599,7 +613,7 @@ export async function loadProfile(userId?: string): Promise<PlayerProfile | null
     const { data, error } = await supabase
       .from('profiles')
       .select(
-        'id, username, gender, avatar_config, language, money, current_day, bag_capacity, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
+        'id, username, gender, avatar_config, language, money, current_day, daily_meals, bag_capacity, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
       )
       .eq('id', targetId)
       .maybeSingle();
@@ -662,6 +676,72 @@ export async function saveProfile(updates: ProfileUpdates): Promise<PlayerProfil
       ? { ...guest.activeRanking, username: cleanUsername }
       : guest.activeRanking;
   writeGuestState({ ...guest, profile: updatedProfile, activeRanking: updatedRanking });
+  return updatedProfile;
+}
+
+export async function buyFood(
+  foodId: string,
+  statusId: FoodStatusId | null,
+  mealSlot: MealSlot,
+): Promise<PlayerProfile> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('buy_food', {
+      p_food_id: foodId,
+      p_status_id: statusId,
+      p_meal_slot: mealSlot,
+    });
+    if (error) throw new Error(error.message);
+    return mapProfileRow(data as ProfileRow, Boolean(session.user.is_anonymous));
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const food = getFoodById(foodId);
+  if (!food) throw new Error('Unknown food item.');
+
+  const safeStatus: FoodStatusId | null = food.id === 'free_plain_congee' ? null : statusId;
+  if (safeStatus) {
+    if (!FOOD_STATUSES[safeStatus]) throw new Error('Invalid food status.');
+    if (
+      (food.category === 'drink' || food.id === 'sm_chocolate_biscuits') &&
+      (safeStatus === 'extra_spicy' || safeStatus === 'extra_oily')
+    ) {
+      throw new Error('Invalid status modifier for this food item.');
+    }
+  }
+
+  const currentMeals = guest.profile.dailyMeals ?? [];
+  if (food.id === 'free_plain_congee' && hasEatenCongeeToday(currentMeals)) {
+    throw new Error('Max 1 free plain congee per day.');
+  }
+
+  const activeEffect = guest.activeRanking
+    ? getPassiveEffectByCode(guest.activeRanking.passiveEffectCode)
+    : null;
+  const maxFullness = getMaxFullness(guest.profile.debuffAf1MaxFullness, activeEffect);
+  if (getEffectiveFullness(currentMeals) >= maxFullness) {
+    throw new Error('Stomach is already full.');
+  }
+
+  const pricePaid = getEffectiveFoodPrice(food, safeStatus);
+  if (guest.profile.money < pricePaid) {
+    throw new Error('Insufficient funds.');
+  }
+
+  const entry: ConsumedFood = {
+    foodId: food.id,
+    shopId: food.shopId,
+    statusId: safeStatus,
+    pricePaid,
+    mealSlot,
+  };
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money - pricePaid),
+    dailyMeals: [...currentMeals, entry],
+  };
+  writeGuestState({ ...guest, profile: updatedProfile });
   return updatedProfile;
 }
 
@@ -772,6 +852,7 @@ export async function completeDayStool(
     ...guest.profile,
     money: nextMoney,
     currentDay: guest.profile.currentDay + 1,
+    dailyMeals: [],
     debuffAf1MaxFullness: payload.af1Triggered,
     debuffAf2Constipation: payload.af2Triggered,
   };

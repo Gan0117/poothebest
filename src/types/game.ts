@@ -144,6 +144,7 @@ export interface PlayerProfile {
   language: Language;
   money: number;
   currentDay: number;
+  dailyMeals: ConsumedFood[];
   bagCapacity: number;
   onboardingCompleted: boolean;
   debuffAf1MaxFullness: boolean;

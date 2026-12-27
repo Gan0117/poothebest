@@ -48,7 +48,7 @@ export const PASSIVE_EFFECTS: Record<PassiveEffectCode, StoolPassiveEffect> = {
     rarity: 'rare',
     labelEn: 'Steady Push +6%',
     labelZh: '稳推区域 +6%',
-    descEn: 'Widens the green Perfect Zone in the 10s toilet minigame by 6%.',
+    descEn: 'Widens the green Perfect Zone in the 6s toilet minigame by 6%.',
     descZh: '拉屎小游戏的最佳绿区加宽 6%。',
   },
   appraisal_discount_15pct: {

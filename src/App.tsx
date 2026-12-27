@@ -25,6 +25,7 @@ import {
 import { StageCanvas, type SceneMode } from './scene/StageCanvas';
 import {
   appraiseBagStool,
+  buyFood,
   completeDayStool,
   equipRankedStool,
   extractOAuthErrorFromUrl,
@@ -37,7 +38,6 @@ import {
   saveProfile,
   saveStoolToBag,
   signOut,
-  spendMoney,
   subscribeAuthState,
   upgradeBagCapacity,
 } from './services/gameApi';
@@ -67,6 +67,58 @@ const DEFAULT_AVATAR: AvatarConfig = {
   bottomColor: '#3A4F7A',
   accessory: 'none',
 };
+
+function deriveMealSlot(meals: ConsumedFood[]): MealSlot {
+  if (meals.length <= 0) return 'breakfast';
+  if (meals.length === 1) return 'lunch';
+  return 'dinner';
+}
+
+function reconcileEvaluationWithServer(
+  baseEval: StoolEvaluation,
+  record: StoolRecord,
+): StoolEvaluation {
+  const archetype = resolveStoolArchetype({
+    bristolType: record.bristolType,
+    colorVariant: record.colorVariant,
+    healthScore: record.healthScore,
+    af1Triggered: record.af1Triggered,
+    af2Triggered: record.af2Triggered,
+    hemorrhoidCount: record.minigameStats?.hemorrhoidCount,
+    hemorrhoidTriggered: record.minigameStats?.hemorrhoidTriggered,
+    mealsSummary: record.mealsSummary,
+  });
+  const passiveEffect = getPassiveEffectByCode(record.passiveEffectCode);
+  return {
+    ...baseEval,
+    bristolType: record.bristolType,
+    colorVariant: record.colorVariant,
+    healthScore: record.healthScore,
+    archetypeId: archetype.id,
+    archetypeEmoji: archetype.emoji,
+    archetypeBadgeColor: archetype.badgeColor,
+    archetypeBadgeEn: archetype.badgeEn,
+    archetypeBadgeZh: archetype.badgeZh,
+    archetypeTaglineEn: archetype.taglineEn,
+    archetypeTaglineZh: archetype.taglineZh,
+    stoolNameEn: archetype.nameEn,
+    stoolNameZh: archetype.nameZh,
+    af1Triggered: record.af1Triggered,
+    af2Triggered: record.af2Triggered,
+    flushBaseEarnings:
+      record.actionTaken === 'flushed' ? record.flushEarnings : baseEval.flushBaseEarnings,
+    appraisalFee:
+      record.actionTaken === 'appraised' ? record.appraisalFee : baseEval.appraisalFee,
+    passiveEffect,
+    hasSparkles: record.bristolType === 4 && record.healthScore >= 85,
+    hasSteam: record.colorVariant === 'red' || record.bristolType >= 6,
+    hasFlies:
+      record.bristolType === 1 ||
+      record.bristolType >= 6 ||
+      record.af1Triggered ||
+      record.healthScore < 35,
+  };
+}
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -190,12 +242,17 @@ export default function App() {
         }
         if (!active) return;
         if (existing) {
+          const restoredMeals = existing.dailyMeals ?? [];
           setProfile(existing);
           setLang(existing.language);
           setPreviewGender(existing.gender);
           setPreviewAvatar(existing.avatarConfig);
+          setConsumedFoods(restoredMeals);
+          setMealSlot(deriveMealSlot(restoredMeals));
           setShowOnboarding(!existing.onboardingCompleted);
-          setPhase('day');
+          setPhase(
+            restoredMeals.length > 0 && checkAf1Triggered(restoredMeals) ? 'af1_alert' : 'day',
+          );
           void hydrateRanking(existing.id);
         } else {
           setPhase('auth');
@@ -228,6 +285,7 @@ export default function App() {
 
   const handleAuthenticated = useCallback(
     (nextProfile: PlayerProfile) => {
+      const restoredMeals = nextProfile.dailyMeals ?? [];
       setAuthUrlError(null);
       setProfile(nextProfile);
       setLang(nextProfile.language);
@@ -236,15 +294,17 @@ export default function App() {
       setShowUpgradeModal(false);
       setShowOnboarding(!nextProfile.onboardingCompleted);
       setActiveShopId(null);
-      setConsumedFoods([]);
-      setMealSlot('breakfast');
+      setConsumedFoods(restoredMeals);
+      setMealSlot(deriveMealSlot(restoredMeals));
       setIsNight(false);
       setMinigameResult(null);
       setEvaluation(null);
       setSavedRecord(null);
       setRevealDecision('pending');
       setRevealError(null);
-      setPhase('day');
+      setPhase(
+        restoredMeals.length > 0 && checkAf1Triggered(restoredMeals) ? 'af1_alert' : 'day',
+      );
       void hydrateRanking(nextProfile.id);
     },
     [hydrateRanking],
@@ -357,20 +417,9 @@ export default function App() {
 
       setBuyingFood(true);
       try {
-        let nextMoney = profile.money;
-        if (pricePaid > 0) {
-          nextMoney = await spendMoney(pricePaid);
-        }
-        setProfile((prev) => (prev ? { ...prev, money: nextMoney } : prev));
-
-        const entry: ConsumedFood = {
-          foodId: food.id,
-          shopId: food.shopId,
-          statusId,
-          pricePaid,
-          mealSlot,
-        };
-        const nextFoods = [...consumedFoods, entry];
+        const updatedProfile = await buyFood(food.id, statusId, mealSlot);
+        const nextFoods = updatedProfile.dailyMeals;
+        setProfile(updatedProfile);
         setConsumedFoods(nextFoods);
 
         if (checkAf1Triggered(nextFoods, activeEffect)) {
@@ -380,8 +429,7 @@ export default function App() {
         }
 
         showToast(`${t.shops.tapauDone} (${lang === 'zh' ? food.nameZh : food.nameEn})`);
-        if (mealSlot === 'breakfast') setMealSlot('lunch');
-        else if (mealSlot === 'lunch') setMealSlot('dinner');
+        setMealSlot(deriveMealSlot(nextFoods));
       } catch (err) {
         showToast(err instanceof Error ? err.message : t.shops.brokeHint);
       } finally {
@@ -465,6 +513,7 @@ export default function App() {
       });
       setProfile(res.profile);
       setSavedRecord(res.record);
+      setEvaluation((prev) => (prev ? reconcileEvaluationWithServer(prev, res.record) : prev));
       setRevealDecision('flushed');
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : 'Failed to flush stool.');
@@ -501,6 +550,7 @@ export default function App() {
       });
       setProfile(res.profile);
       setSavedRecord(res.record);
+      setEvaluation((prev) => (prev ? reconcileEvaluationWithServer(prev, res.record) : prev));
       setRevealDecision('appraised');
     } catch (err) {
       setRevealError(err instanceof Error ? err.message : 'Failed to appraise stool.');
@@ -577,6 +627,7 @@ export default function App() {
       });
       setProfile(res.profile);
       setSavedRecord(res.record);
+      setEvaluation((prev) => (prev ? reconcileEvaluationWithServer(prev, res.record) : prev));
       setBagStools((prev) => [res.record, ...prev.filter((r) => r.id !== res.record.id)]);
       setRevealDecision('stored');
       showToast(lang === 'zh' ? '已收进真空无敌保留罐！' : 'Sealed in Super Mega Container!');
