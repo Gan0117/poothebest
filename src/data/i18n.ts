@@ -709,44 +709,207 @@ export function getBristolInfo(type: BristolType): BristolInfo {
   return BRISTOL_TABLE[type];
 }
 
-const BLIND_SHAPE_DESC: Record<BristolType, { en: string; zh: string }> = {
-  1: {
-    en: 'cluster of meteor-hard boba marbles that probably clinked like bowling pins',
-    zh: '散落一盘、硬到像珍珠弹珠砸瓷砖还带回声的小圆球',
-  },
-  2: {
-    en: 'knobby, over-packed prehistoric dinosaur club sculpted through sheer stubbornness',
-    zh: '凹凸结块、宛如恐龙骨头化石般倔强成型的粗壮长条',
-  },
-  3: {
-    en: 'sturdy artisanal baguette etched with tiny desert-canyon cracks',
-    zh: '气质稳重、表面刻满细小龟裂纹的法棍造型长条',
-  },
-  4: {
-    en: 'velvet-smooth, glossy soft-serve coil glowing with dramatic main-character energy',
-    zh: '丝滑圆润、泛着温柔光泽，自带主角光环的流畅螺旋长条',
-  },
-  5: {
-    en: 'tidy little squad of soft, bouncy mochi dumplings hanging out together',
-    zh: '几团圆嘟嘟、软乎乎像刚出笼小麻薯一样排队集合的小软块',
-  },
-  6: {
-    en: 'wild avant-garde splatter of ragged, mushy foam-like clumps mid-explosion',
-    zh: '边缘炸毛、像抽象派画家情绪失控甩出来的一滩蓬松糊团',
-  },
-  7: {
-    en: 'turbulent monsoon flash-flood puddle rippling wildly across the porcelain bowl',
-    zh: '气势汹汹铺满整盘、还在微微起浪花的季候风大瀑布',
-  },
+export const BLIND_SHAPE_DESCRIPTIONS: Record<BristolType, Array<{ en: string; zh: string }>> = {
+  1: [
+    {
+      en: 'cluster of meteor-hard boba marbles that probably clinked like bowling pins',
+      zh: '散落一盘、硬到像珍珠弹珠砸瓷砖还带回声的小圆球',
+    },
+    {
+      en: 'handful of stubborn gravel nuggets forged like tiny kopitiam cannonballs',
+      zh: '一把硬邦邦、宛如茶室迷你铁炮弹般倔强滚动的小石子',
+    },
+    {
+      en: 'scattered constellation of dry cocoa pebbles bouncing loudly across porcelain',
+      zh: '东一颗西一颗、落地仿佛能演奏打击乐的干脆可可小圆豆',
+    },
+  ],
+  2: [
+    {
+      en: 'knobby, over-packed prehistoric dinosaur club sculpted through sheer stubbornness',
+      zh: '凹凸结块、宛如恐龙骨头化石般倔强成型的粗壮长条',
+    },
+    {
+      en: 'chunky mosaic of fused boulders clinging tightly together like jam-packed LRT commuters',
+      zh: '像早高峰轻快铁乘客一样紧紧挤成一团的凹凸粗石棒',
+    },
+    {
+      en: 'rugged alpine ridge welded firmly into one heroic, heavy-duty baton',
+      zh: '棱角分明、仿佛在瓷盘里拔地而起的迷你山脊化石棒',
+    },
+  ],
+  3: [
+    {
+      en: 'sturdy artisanal baguette etched with tiny desert-canyon cracks',
+      zh: '气质稳重、表面刻满细小龟裂纹的法棍造型长条',
+    },
+    {
+      en: 'handsome rustic breadstick sporting dramatic dry hairline fissures',
+      zh: '轮廓挺拔、带着几道故事感干裂纹的手工烘烤长棍',
+    },
+    {
+      en: 'firm, well-proportioned log lined with subtle crackling bark texture',
+      zh: '身形结实、表皮微带树皮裂纹质感的端正长条',
+    },
+  ],
+  4: [
+    {
+      en: 'velvet-smooth, glossy soft-serve coil glowing with dramatic main-character energy',
+      zh: '丝滑圆润、泛着温柔光泽，自带主角光环的流畅螺旋长条',
+    },
+    {
+      en: 'sleek, runway-ready ribbon curled cleanly like a boutique pastry swirl',
+      zh: '线条流畅、盘绕得宛如精品甜品店拉花般的丝绒螺旋条',
+    },
+    {
+      en: 'gracefully tapered sculpture gleaming effortlessly under imaginary gallery lights',
+      zh: '弧度优雅、仿佛天生就该摆进美术馆展柜的柔滑长卷',
+    },
+  ],
+  5: [
+    {
+      en: 'tidy little squad of soft, bouncy mochi dumplings hanging out together',
+      zh: '几团圆嘟嘟、软乎乎像刚出笼小麻薯一样排队集合的小软块',
+    },
+    {
+      en: 'polite platoon of fluffy pillowy puffs resting gently side by side',
+      zh: '一排蓬松柔软、像小枕头般并排报到的圆润软团子',
+    },
+    {
+      en: 'cheerful cluster of tender steamed-bun bites arriving slightly ahead of schedule',
+      zh: '几颗软绵绵、好像没等点名就抢先出笼的小馒头软块',
+    },
+  ],
+  6: [
+    {
+      en: 'wild avant-garde splatter of ragged, mushy foam-like clumps mid-explosion',
+      zh: '边缘炸毛、像抽象派画家情绪失控甩出来的一滩蓬松糊团',
+    },
+    {
+      en: 'chaotic street-art splash of fluffy, fraying dollops partying off-script',
+      zh: '边角飞散、活像街头涂鸦失手泼出来的一片软烂糊状堆',
+    },
+    {
+      en: 'dramatic mudslide composition of airy, uneven mounds seeking immediate peace',
+      zh: '散成一片、起伏不平宛如迷你泥石流现场的松散软泥团',
+    },
+  ],
+  7: [
+    {
+      en: 'turbulent monsoon flash-flood puddle rippling wildly across the porcelain bowl',
+      zh: '气势汹汹铺满整盘、还在微微起浪花的季候风大瀑布',
+    },
+    {
+      en: 'glossy soup-bowl tsunami sloshing dramatically from rim to rim',
+      zh: '波涛起伏、几乎快把马桶边缘拍湿的奔腾浓汤大海啸',
+    },
+    {
+      en: 'mirror-flat midnight river glistening with pure liquid theatrical chaos',
+      zh: '铺成一整片、泛着水光仿佛能划小船的汹涌湍流',
+    },
+  ],
 };
 
-const BLIND_COLOR_ADJ: Record<StoolColorVariant, { en: string; zh: string }> = {
-  brown: { en: 'A Milo-rich cocoa-brown', zh: '美禄可可般浓郁棕色的' },
-  green: { en: 'A mystical rainforest matcha-green', zh: '热带雨林抹茶般翠绿色的' },
-  yellow: { en: 'A suspiciously shiny butter-amber', zh: '泛着夸张炸物琥珀油光的' },
-  pale: { en: 'A weirdly ghostly pale-latte', zh: '诡异苍白得像忘了加咖啡的' },
-  red: { en: 'A blazing cili-padi volcanic-red', zh: '透着小辣椒火山般火红杀气的' },
-  dark: { en: 'A brooding midnight-espresso dark', zh: '深沉乌黑得宛如半夜浓缩咖啡的' },
+export const BLIND_COLOR_DESCRIPTORS: Record<StoolColorVariant, Array<{ en: string; zh: string }>> = {
+  brown: [
+    { en: 'A Milo-rich cocoa-brown', zh: '美禄可可般浓郁棕色的' },
+    { en: 'A roasted kopi-O chestnut-brown', zh: '烘焙黑咖啡般沉稳栗棕色的' },
+    { en: 'A warm gula-melaka caramel-brown', zh: '椰糖焦糖般温润褐棕色的' },
+  ],
+  green: [
+    { en: 'A mystical rainforest matcha-green', zh: '热带雨林抹茶般翠绿色的' },
+    { en: 'A vibrant pandan-leaf emerald-green', zh: '香兰叶般鲜亮碧绿色的' },
+    { en: 'A leafy kampung-garden moss-green', zh: '乡野菜园苔藓般浓郁深绿色的' },
+  ],
+  yellow: [
+    { en: 'A suspiciously shiny butter-amber', zh: '泛着夸张炸物琥珀油光的' },
+    { en: 'A glossy fried-banana honey-amber', zh: '像炸香蕉脆皮般闪亮琥珀黄色的' },
+    { en: 'A gleaming teh-peng golden-ochre', zh: '带着拉茶奶黄反光感的' },
+  ],
+  pale: [
+    { en: 'A weirdly ghostly pale-latte', zh: '诡异苍白得像忘了加咖啡的' },
+    { en: 'A misty teh-susu chalk-ivory', zh: '雾蒙蒙得像稀释炼乳般的' },
+    { en: 'An oddly washed-out porcelain-beige', zh: '淡得仿佛快融进瓷砖里的浅米白' },
+  ],
+  red: [
+    { en: 'A blazing cili-padi volcanic-red', zh: '透着小辣椒火山般火红杀气的' },
+    { en: 'A fierce sambal-tumis crimson-red', zh: '带着参巴热浪般炽烈绯红色的' },
+    { en: 'A dramatic tom-yam ember-red', zh: '像滚烫东炎汤般燃感十足的赤红色' },
+  ],
+  dark: [
+    { en: 'A brooding midnight-espresso dark', zh: '深沉乌黑得宛如半夜浓缩咖啡的' },
+    { en: 'A mysterious kicap-manis obsidian-dark', zh: '漆黑发亮得像浓稠甜酱油般的' },
+    { en: 'A velvet charcoal-noir deep', zh: '墨黑深邃宛如午夜爵士幕布般的' },
+  ],
+};
+
+export const BLIND_FX_ENDINGS: Record<'flies' | 'steam' | 'calm', Array<{ en: string; zh: string }>> = {
+  flies: [
+    {
+      en: ' — tiny flies are already throwing a VIP rooftop rave overhead!',
+      zh: '——头顶一群小苍蝇已经自觉开起 VIP 电音派对！',
+    },
+    {
+      en: ' — buzzing fans are circling like helicopters looking for landing pads!',
+      zh: '——几只嗡嗡飞的小粉丝正像直升机一样疯狂绕场致敬！',
+    },
+    {
+      en: ' — a tiny insect choir has booked front-row seats above the bowl!',
+      zh: '——一只虫虫合唱团已经霸占了马桶上空的前排观景位！',
+    },
+    {
+      en: ' — winged paparazzi are swarming overhead demanding an exclusive shot!',
+      zh: '——长翅膀的狗仔队正在头顶盘旋抢拍头条大片！',
+    },
+    {
+      en: ' — airborne security drones are already doing dizzy victory laps!',
+      zh: '——迷你侦察虫已经开始在半空激动地绕圈撒欢！',
+    },
+  ],
+  steam: [
+    {
+      en: ' — dragon-breath steam is curling upward like fresh street wok smoke!',
+      zh: '——还冒着滚烫白烟，活像刚出大排档铁锅的爆辣灵魂！',
+    },
+    {
+      en: ' — wispy sauna clouds drift up as if fresh out of a mamak steamer!',
+      zh: '——缕缕热气直往上飘，宛如刚掀盖的茶室蒸笼现场！',
+    },
+    {
+      en: ' — dramatic smoke rings whisper warnings of tonight’s spicy daring!',
+      zh: '——飘散的白雾仿佛在悄悄诉说今晚那顿有多猛！',
+    },
+    {
+      en: ' — warm hazy fumes shimmer like highway asphalt under noon sun!',
+      zh: '——热腾腾的蒸气晃悠悠升起，连空气都微微发颤！',
+    },
+    {
+      en: ' — fierce aromatic vapor curls upward like an angry kettle whistle!',
+      zh: '——滚烫烟雾卷成小旋风，气势堪比烧开的老水壶！',
+    },
+  ],
+  calm: [
+    {
+      en: ' — sitting there silently, practically begging for a dramatic spotlight.',
+      zh: '——安安静静稳坐瓷盘中央，气场强到仿佛在等聚光灯！',
+    },
+    {
+      en: ' — poised with eerie calm like a trophy awaiting the auction hammer.',
+      zh: '——端端正正静待品鉴，活像准备迎接拍卖锤的藏品！',
+    },
+    {
+      en: ' — resting peacefully without a single ripple, full of quiet mystery.',
+      zh: '——静悄悄停在中央纹丝不动，浑身散发着神秘气质！',
+    },
+    {
+      en: ' — holding court in total silence while you weigh cash against glory.',
+      zh: '——屏息凝神稳如泰山，就等你决定冲掉拿钱还是请师鉴赏！',
+    },
+    {
+      en: ' — gleaming softly in the hush, radiating unexpected bathroom elegance.',
+      zh: '——在安静的瓷盘上微微反光，莫名透着一丝优雅从容！',
+    },
+  ],
 };
 
 /** Purely visual/sensory one-liner with zero Bristol numbers, tiers, or scores. */
@@ -755,22 +918,20 @@ export function getBlindRevealDescription(
   colorVariant: StoolColorVariant,
   hasSteam: boolean,
   hasFlies: boolean,
+  seed = 0,
 ): { en: string; zh: string } {
-  const shape = BLIND_SHAPE_DESC[bristolType];
-  const color = BLIND_COLOR_ADJ[colorVariant];
-  const fxEn = hasFlies
-    ? ' — tiny flies are already throwing a VIP rooftop rave overhead!'
-    : hasSteam
-      ? ' — dragon-breath steam is curling upward like fresh street wok smoke!'
-      : ' — sitting there silently, practically begging for a dramatic spotlight.';
-  const fxZh = hasFlies
-    ? '——头顶一群小苍蝇已经自觉开起 VIP 电音派对！'
-    : hasSteam
-      ? '——还冒着滚烫白烟，活像刚出大排档铁锅的爆辣灵魂！'
-      : '——安安静静稳坐瓷盘中央，气场强到仿佛在等聚光灯！';
+  const s = Math.abs(Math.floor(seed));
+  const shapes = BLIND_SHAPE_DESCRIPTIONS[bristolType];
+  const colors = BLIND_COLOR_DESCRIPTORS[colorVariant];
+  const fxKey: 'flies' | 'steam' | 'calm' = hasFlies ? 'flies' : hasSteam ? 'steam' : 'calm';
+  const fxs = BLIND_FX_ENDINGS[fxKey];
+
+  const shape = shapes[s % shapes.length];
+  const color = colors[(s + bristolType * 3) % colors.length];
+  const fx = fxs[(s + bristolType * 5) % fxs.length];
 
   return {
-    en: `${color.en} ${shape.en}${fxEn}`,
-    zh: `${color.zh}${shape.zh}${fxZh}`,
+    en: `${color.en} ${shape.en}${fx.en}`,
+    zh: `${color.zh}${shape.zh}${fx.zh}`,
   };
 }

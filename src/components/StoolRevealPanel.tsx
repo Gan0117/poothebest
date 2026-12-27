@@ -88,11 +88,18 @@ export function StoolRevealPanel({
 
   const bagFull = bagCount >= bagCapacity;
   const bristol = getBristolInfo(evaluation.bristolType);
+  const blindSeed =
+    Math.round(minigameResult.perfectSec * 100) +
+    Math.round(minigameResult.underSec * 37) +
+    Math.round(minigameResult.overSec * 19) +
+    evaluation.healthScore * 13 +
+    evaluation.bristolType * 7;
   const blindDesc = getBlindRevealDescription(
     evaluation.bristolType,
     evaluation.colorVariant,
     evaluation.hasSteam,
     evaluation.hasFlies,
+    blindSeed,
   );
   const isAppraised = decision === 'appraised';
   const canAffordAppraise = money >= evaluation.appraisalFee;

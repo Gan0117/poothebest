@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FOOD_STATUSES, getEffectiveFoodPrice, rollShopMenuStatuses } from '../../data/foodStatuses';
-import { getBlindRevealDescription, getBristolInfo, I18N } from '../../data/i18n';
+import {
+  BLIND_COLOR_DESCRIPTORS,
+  BLIND_FX_ENDINGS,
+  BLIND_SHAPE_DESCRIPTIONS,
+  getBlindRevealDescription,
+  getBristolInfo,
+  I18N,
+} from '../../data/i18n';
 import { FOODS, FREE_PLAIN_CONGEE, SHOPS, getFoodById, getFoodsByShop } from '../../data/shops';
 import { getPassiveEffectByCode, PASSIVE_EFFECTS, rollStoolPassiveEffect } from '../../data/stoolEffects';
 import {
@@ -314,18 +321,45 @@ describe('nutrition & Bristol stool engine', () => {
     expect(casualMamak.bristolType).not.toBe(4);
     expect(casualMamak.healthScore).toBeLessThan(75);
 
-    // Blind reveal one-liner never leaks digits, Bristol numbers, or grade/tier terms.
+    // Blind description pools each contain >= 15 strictly unique bilingual variants.
+    const allShapes = Object.values(BLIND_SHAPE_DESCRIPTIONS).flat();
+    const allColors = Object.values(BLIND_COLOR_DESCRIPTORS).flat();
+    const allFx = Object.values(BLIND_FX_ENDINGS).flat();
+    expect(allShapes.length).toBeGreaterThanOrEqual(15);
+    expect(allColors.length).toBeGreaterThanOrEqual(15);
+    expect(allFx.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(allShapes.map((x) => x.en)).size).toBe(allShapes.length);
+    expect(new Set(allShapes.map((x) => x.zh)).size).toBe(allShapes.length);
+    expect(new Set(allColors.map((x) => x.en)).size).toBe(allColors.length);
+    expect(new Set(allColors.map((x) => x.zh)).size).toBe(allColors.length);
+    expect(new Set(allFx.map((x) => x.en)).size).toBe(allFx.length);
+    expect(new Set(allFx.map((x) => x.zh)).size).toBe(allFx.length);
+
+    // Blind reveal one-liner never leaks digits, Bristol numbers, or grade/tier terms across all seeds.
     const types: BristolType[] = [1, 2, 3, 4, 5, 6, 7];
     const colors: StoolColorVariant[] = ['brown', 'green', 'yellow', 'pale', 'red', 'dark'];
     for (const t of types) {
       for (const c of colors) {
-        const desc = getBlindRevealDescription(t, c, t >= 6, t === 1);
-        expect(desc.en).not.toMatch(/\d/);
-        expect(desc.zh).not.toMatch(/\d/);
-        expect(desc.en.toLowerCase()).not.toMatch(/bristol|poor|suboptimal|good|gold standard|critical|score/);
-        expect(desc.zh).not.toMatch(/布里斯托|偏弱|一般|良好|黄金巅峰|危急|健康分|级/);
+        for (let seed = 0; seed < 5; seed++) {
+          const desc = getBlindRevealDescription(t, c, t >= 6, t === 1, seed);
+          expect(desc.en).not.toMatch(/\d/);
+          expect(desc.zh).not.toMatch(/\d/);
+          expect(desc.en.toLowerCase()).not.toMatch(/bristol|poor|suboptimal|good|gold standard|critical|score/);
+          expect(desc.zh).not.toMatch(/布里斯托|偏弱|一般|良好|黄金巅峰|危急|健康分|级/);
+          expect(desc.en).not.toMatch(/\bAF[12]\b/i);
+          expect(desc.zh).not.toContain('第几天');
+        }
       }
     }
+
+    // Consecutive seeds rotate across distinct descriptions.
+    const d0 = getBlindRevealDescription(4, 'brown', false, false, 0);
+    const d1 = getBlindRevealDescription(4, 'brown', false, false, 1);
+    const d2 = getBlindRevealDescription(4, 'brown', false, false, 2);
+    expect(d0.zh).not.toBe(d1.zh);
+    expect(d1.zh).not.toBe(d2.zh);
+    expect(d0.en).not.toBe(d1.en);
+    expect(d1.en).not.toBe(d2.en);
   });
 
   it('never leaks internal AF1/AF2 requirement codes or awkward day phrasing in player copy', () => {

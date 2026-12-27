@@ -210,11 +210,17 @@ export function BagModal({
                 record.af1Triggered ||
                 record.healthScore < 35;
               const hasSteam = record.colorVariant === 'red' || record.bristolType >= 6;
+              const blindSeed =
+                record.dayNumber * 31 +
+                record.healthScore * 11 +
+                record.bristolType * 7 +
+                (record.id.charCodeAt(record.id.length - 1) || 0);
               const blindDesc = getBlindRevealDescription(
                 record.bristolType,
                 record.colorVariant,
                 hasSteam,
                 hasFlies,
+                blindSeed,
               );
               const bristol = getBristolInfo(record.bristolType);
               const effect = getPassiveEffectByCode(record.passiveEffectCode);
