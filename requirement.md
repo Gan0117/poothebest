@@ -22,10 +22,11 @@ Pure visual direction specification:
 - **Lighting & Mood:**
   - **Day Mode:** Soft overcast morning daylight, hemisphere fill, gentle directional key light, soft contact shadows, cerulean sky (`#BFE2F7`), puffy clouds, green rounded hills, distant KL-style skyline.
   - **Night Mode:** Indigo twilight sky (`#1B1145`–`#24165E`) with warm interior shop glow and emissive neon/RGB signage accents.
-- **UI / HUD Language:**
-  - Warm cream/parchment cards (`#FDF8EC` / `#FAF3E3`), thick deep espresso-brown outlines (`#3A2416`, `2px–3px`), rounded pill buttons with solid darker bottom-lip 3D pressable bevels.
-  - Primary CTA: Emerald green (`#1E8E3E` / `#38B75D`); accent headers in warm amber/orange (`#E68A2E`).
-  - Friendly rounded display font pairing (e.g., `Fredoka` + `Noto Sans SC` for Chinese support).
+- **UI / HUD Language (KL Pop-Arcade / Neo-Kopitiam Bento):**
+  - Desktop backdrop: **Midnight KL Slate-Indigo (`#121629`)** with subtle poster dot-halftone texture and soft coral/pandan radial glow.
+  - Mobile portrait frame: **Porcelain Cloud (`#F7F9FC`)** with **Deep Ink (`#181C2E`)** hairlines, layered overlapping bottom-sheet tray, frosted dark-glass HUD capsules, and right-edge vertical icon dock.
+  - Malaysian Pop palette: **Sambal Coral (`#FF5A36`)** primary CTA, **Pandan Teal (`#00B894`)** success/flush/perfect zone, **Durian Gold (`#FFB800`)** RM & scores, **Keladi Violet (`#6C5CE7`)** appraisal & collector buff cards, **Cili Crimson (`#FF2E54`)** danger/AF1/hemorrhoid alerts.
+  - Typography: **`Bricolage Grotesque`** display + **`Plus Jakarta Sans`** body + **`Noto Sans SC`** for Chinese support.
   - Playful Malaysian / Manglish comedic tone.
 
 ## 3. Characters (First Launch)

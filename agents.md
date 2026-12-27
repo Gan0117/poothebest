@@ -32,7 +32,7 @@ Before starting work, download assigned Notion skills via `notion-download-skill
 - **Notion Skills:** `frontend-developer` (`42c8bc8a-5938-8072-bf1e-c16e7a96f156`), `emil-design-eng` (`42d8bc8a-5938-8087-8583-e9eccf62e29b`), `ponytail` (`4438bc8a-5938-8137-8637-c27b22c490e2`).
 
 ### 3. `ui-ux-engineer`
-- **Owns:** Warm cream/espresso tactile 2D HUD/modals (cream cards, espresso outlines, 3D pill buttons), Auth screens, new-user onboarding guidance, shop/food detail cards, 10s Toilet Force Gauge minigame UI (with hemorrhoid shrinking zone), Appraisal reveal & Community Ranking leaderboard UI.
+- **Owns:** Original KL Pop-Arcade / Neo-Kopitiam Bento 2D HUD/modals (Porcelain Cloud bottom sheet, Midnight-KL backdrop, right-edge frosted icon dock, order-ticket food cards, dark arcade gauge), Auth screens, new-user onboarding guidance, shop/food detail cards, 10s Toilet Force Gauge minigame UI (with hemorrhoid shrinking zone), Appraisal reveal & Community Ranking leaderboard UI.
 - **Done When:** Responsive across mobile and desktop viewports, touch/keyboard accessible, zero raw health score exposure on food cards, and polished feedback states (loading, errors, AF1/AF2 alerts).
 - **Notion Skills:** `UI-designer` (`42c8bc8a-5938-801a-9b49-e041d62d290c`), `impeccable` (`4358bc8a-5938-8128-b7f6-e58965bdba42`), `frontend-developer` (`42c8bc8a-5938-8072-bf1e-c16e7a96f156`), `emil-design-eng` (`42d8bc8a-5938-8087-8583-e9eccf62e29b`).
 
