@@ -9,9 +9,10 @@ import { ShopStreetPanel } from './components/ShopStreetPanel';
 import { StoolRevealPanel } from './components/StoolRevealPanel';
 import { ToiletMinigame } from './components/ToiletMinigame';
 import { TopHud } from './components/TopHud';
-import { getCritique, I18N } from './data/i18n';
+import { I18N } from './data/i18n';
 import { FREE_PLAIN_CONGEE } from './data/shops';
 import { getPassiveEffectByCode } from './data/stoolEffects';
+import { resolveStoolArchetype } from './data/stoolStatuses';
 import {
   checkAf1Triggered,
   computeFlushEarnings,
@@ -626,16 +627,19 @@ export default function App() {
       setBagBusyId(record.id);
       try {
         const effect = getPassiveEffectByCode(record.passiveEffectCode);
-        const named = getCritique(
-          record.bristolType,
-          record.colorVariant,
-          record.af1Triggered,
-          record.af2Triggered,
-          record.minigameStats?.hemorrhoidTriggered ?? false,
-        );
+        const archetype = resolveStoolArchetype({
+          bristolType: record.bristolType,
+          colorVariant: record.colorVariant,
+          healthScore: record.healthScore,
+          af1Triggered: record.af1Triggered,
+          af2Triggered: record.af2Triggered,
+          hemorrhoidCount: record.minigameStats?.hemorrhoidCount,
+          hemorrhoidTriggered: record.minigameStats?.hemorrhoidTriggered,
+          mealsSummary: record.mealsSummary,
+        });
         const entry = await equipRankedStool({
           stoolRecordId: record.id,
-          stoolName: lang === 'zh' ? named.stoolNameZh : named.stoolNameEn,
+          stoolName: lang === 'zh' ? archetype.nameZh : archetype.nameEn,
           passiveEffectLabelEn: effect.labelEn,
           passiveEffectLabelZh: effect.labelZh,
         });

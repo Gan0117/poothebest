@@ -11,10 +11,10 @@ import {
 import {
   getBlindRevealDescription,
   getBristolInfo,
-  getCritique,
   I18N,
 } from '../data/i18n';
 import { getPassiveEffectByCode } from '../data/stoolEffects';
+import { resolveStoolArchetype } from '../data/stoolStatuses';
 import { BAG_SLOT_COST_RM } from '../engine/nutrition';
 import type {
   BristolType,
@@ -218,13 +218,17 @@ export function BagModal({
               );
               const bristol = getBristolInfo(record.bristolType);
               const effect = getPassiveEffectByCode(record.passiveEffectCode);
-              const named = getCritique(
-                record.bristolType,
-                record.colorVariant,
-                record.af1Triggered,
-                record.af2Triggered,
-                record.minigameStats?.hemorrhoidTriggered ?? false,
-              );
+              const archetype = resolveStoolArchetype({
+                bristolType: record.bristolType,
+                colorVariant: record.colorVariant,
+                healthScore: record.healthScore,
+                af1Triggered: record.af1Triggered,
+                af2Triggered: record.af2Triggered,
+                hemorrhoidCount: record.minigameStats?.hemorrhoidCount,
+                hemorrhoidTriggered: record.minigameStats?.hemorrhoidTriggered,
+                mealsSummary: record.mealsSummary,
+              });
+              const critiqueText = lang === 'zh' ? record.critiqueZh : record.critiqueEn;
 
               return (
                 <div key={record.id} className="bag-card stack-xs">
@@ -249,9 +253,23 @@ export function BagModal({
                           {isAppraised ? t.bag.appraisedBadge : t.bag.unappraisedBadge}
                         </span>
                         {isAppraised && (
-                          <span className="pill tabular" style={{ fontSize: '0.62rem' }}>
-                            #{record.bristolType} • {record.healthScore}/100
-                          </span>
+                          <>
+                            <span
+                              className="pill"
+                              style={{
+                                fontSize: '0.62rem',
+                                background: archetype.badgeColor,
+                                color: '#fff',
+                                border: 'none',
+                              }}
+                            >
+                              {archetype.emoji}{' '}
+                              {lang === 'zh' ? archetype.badgeZh : archetype.badgeEn}
+                            </span>
+                            <span className="pill tabular" style={{ fontSize: '0.62rem' }}>
+                              #{record.bristolType} • {record.healthScore}/100
+                            </span>
+                          </>
                         )}
                       </div>
 
@@ -261,12 +279,25 @@ export function BagModal({
                             className="font-display"
                             style={{ fontWeight: 800, fontSize: '0.92rem', marginTop: 4 }}
                           >
-                            {lang === 'zh' ? named.stoolNameZh : named.stoolNameEn}
+                            {lang === 'zh' ? archetype.nameZh : archetype.nameEn}
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--ink-soft)', marginTop: 2 }}>
                             {lang === 'zh' ? bristol.tierZh : bristol.tierEn} • ✨{' '}
                             {lang === 'zh' ? effect.labelZh : effect.labelEn}
                           </div>
+                          {critiqueText && (
+                            <p
+                              style={{
+                                margin: '5px 0 0',
+                                fontSize: '0.72rem',
+                                lineHeight: 1.38,
+                                fontStyle: 'italic',
+                                color: 'var(--ink-soft)',
+                              }}
+                            >
+                              “{critiqueText}”
+                            </p>
+                          )}
                         </>
                       ) : (
                         <p

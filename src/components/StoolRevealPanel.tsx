@@ -106,6 +106,17 @@ export function StoolRevealPanel({
             {isAppraised ? (
               <>
                 <div className="row-center" style={{ flexWrap: 'wrap', marginBottom: 4 }}>
+                  <span
+                    className="pill"
+                    style={{
+                      background: evaluation.archetypeBadgeColor,
+                      color: '#fff',
+                      border: 'none',
+                    }}
+                  >
+                    {evaluation.archetypeEmoji}{' '}
+                    {lang === 'zh' ? evaluation.archetypeBadgeZh : evaluation.archetypeBadgeEn}
+                  </span>
                   <span className="pill pill--ink tabular">
                     {t.reveal.bristolLabel} #{evaluation.bristolType}
                   </span>
@@ -121,7 +132,7 @@ export function StoolRevealPanel({
                   {lang === 'zh' ? evaluation.stoolNameZh : evaluation.stoolNameEn}
                 </h2>
                 <p className="muted" style={{ margin: '3px 0 0', fontSize: '0.78rem', lineHeight: 1.35 }}>
-                  {lang === 'zh' ? bristol.descZh : bristol.descEn}
+                  {lang === 'zh' ? evaluation.archetypeTaglineZh : evaluation.archetypeTaglineEn}
                 </p>
               </>
             ) : (

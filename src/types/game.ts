@@ -21,6 +21,26 @@ export type FoodStatusId =
 export type BristolType = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type StoolColorVariant = 'brown' | 'green' | 'yellow' | 'pale' | 'red' | 'dark';
 
+export type StoolArchetypeId =
+  | 'golden_imperial'
+  | 'velvet_classic'
+  | 'matcha_zen'
+  | 'kangkong_tornado'
+  | 'boba_ammo'
+  | 'chili_boba'
+  | 'dino_fossil'
+  | 'desert_baguette'
+  | 'buttery_slip'
+  | 'grease_avalanche'
+  | 'mochi_squad'
+  | 'ghost_latte'
+  | 'midnight_jazz'
+  | 'cili_inferno'
+  | 'sambal_tsunami'
+  | 'bargain_chaos'
+  | 'congee_halo'
+  | 'hemorrhoid_warrior';
+
 export type PassiveEffectCode =
   | 'health_plus_3'
   | 'health_plus_5'
@@ -94,6 +114,13 @@ export interface StoolEvaluation {
   bristolType: BristolType;
   colorVariant: StoolColorVariant;
   healthScore: number;
+  archetypeId: StoolArchetypeId;
+  archetypeEmoji: string;
+  archetypeBadgeColor: string;
+  archetypeBadgeEn: string;
+  archetypeBadgeZh: string;
+  archetypeTaglineEn: string;
+  archetypeTaglineZh: string;
   stoolNameEn: string;
   stoolNameZh: string;
   critiqueEn: string;

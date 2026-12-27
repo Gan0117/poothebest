@@ -8,9 +8,9 @@ import type {
   StoolPassiveEffect,
 } from '../types/game';
 import { FOOD_STATUSES } from '../data/foodStatuses';
-import { getCritique } from '../data/i18n';
 import { getFoodById } from '../data/shops';
 import { rollStoolPassiveEffect } from '../data/stoolEffects';
+import { pickStoolCritique, resolveStoolArchetype } from '../data/stoolStatuses';
 import { TOTAL_DURATION_SEC } from './toiletGauge';
 
 export const BASE_MAX_FULLNESS = 100;
@@ -435,13 +435,19 @@ export function evaluateDailyStool({
 
   const healthScore = Math.round(clamp(rawScore, 0, 100));
 
-  const { stoolNameEn, stoolNameZh, critiqueEn, critiqueZh } = getCritique(
+  const archetype = resolveStoolArchetype({
     bristolType,
     colorVariant,
+    healthScore,
     af1Triggered,
     af2Triggered,
-    minigameResult.hemorrhoidTriggered,
-  );
+    hemorrhoidCount: minigameResult.hemorrhoidCount,
+    hemorrhoidTriggered: minigameResult.hemorrhoidTriggered,
+    mealsSummary: consumedFoods,
+  });
+  const critiqueSeed =
+    seed ?? dayNumber * 97 + healthScore * 7 + bristolType * 19 + consumedFoods.length * 31;
+  const critique = pickStoolCritique(archetype.id, critiqueSeed);
 
   const flushBaseEarnings = computeFlushEarnings(
     bristolType,
@@ -467,10 +473,17 @@ export function evaluateDailyStool({
     bristolType,
     colorVariant,
     healthScore,
-    stoolNameEn,
-    stoolNameZh,
-    critiqueEn,
-    critiqueZh,
+    archetypeId: archetype.id,
+    archetypeEmoji: archetype.emoji,
+    archetypeBadgeColor: archetype.badgeColor,
+    archetypeBadgeEn: archetype.badgeEn,
+    archetypeBadgeZh: archetype.badgeZh,
+    archetypeTaglineEn: archetype.taglineEn,
+    archetypeTaglineZh: archetype.taglineZh,
+    stoolNameEn: archetype.nameEn,
+    stoolNameZh: archetype.nameZh,
+    critiqueEn: critique.en,
+    critiqueZh: critique.zh,
     af1Triggered,
     af2Triggered,
     flushBaseEarnings,

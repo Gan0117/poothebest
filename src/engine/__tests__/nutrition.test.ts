@@ -3,7 +3,13 @@ import { FOOD_STATUSES, getEffectiveFoodPrice, rollShopMenuStatuses } from '../.
 import { getBlindRevealDescription, getBristolInfo, I18N } from '../../data/i18n';
 import { FOODS, FREE_PLAIN_CONGEE, SHOPS, getFoodById, getFoodsByShop } from '../../data/shops';
 import { getPassiveEffectByCode, PASSIVE_EFFECTS, rollStoolPassiveEffect } from '../../data/stoolEffects';
-import type { BristolType, ConsumedFood, MinigameResult, StoolColorVariant } from '../../types/game';
+import {
+  pickStoolCritique,
+  resolveStoolArchetype,
+  STOOL_ARCHETYPES,
+  STOOL_CRITIQUES,
+} from '../../data/stoolStatuses';
+import type { BristolType, ConsumedFood, MinigameResult, StoolArchetypeId, StoolColorVariant } from '../../types/game';
 import {
   AF1_MAX_FULLNESS,
   BAG_SLOT_COST_RM,
@@ -352,5 +358,101 @@ describe('nutrition & Bristol stool engine', () => {
     const p2 = rollStoolPassiveEffect(4, 92, 'brown', 777);
     expect(p1).toEqual(p2);
     expect(getBristolInfo(4).tierEn).toBe('Gold Standard');
+  });
+});
+
+describe('stool status archetypes & appraiser critiques', () => {
+  it('defines 18 archetypes (>=15) and 36 unique critiques (>=30) with at least 2 per archetype', () => {
+    const archetypeIds = Object.keys(STOOL_ARCHETYPES) as StoolArchetypeId[];
+    expect(archetypeIds.length).toBe(18);
+    expect(archetypeIds.length).toBeGreaterThanOrEqual(15);
+
+    expect(STOOL_CRITIQUES.length).toBe(36);
+    expect(STOOL_CRITIQUES.length).toBeGreaterThanOrEqual(30);
+
+    const uniqueEn = new Set(STOOL_CRITIQUES.map((c) => c.en));
+    const uniqueZh = new Set(STOOL_CRITIQUES.map((c) => c.zh));
+    const uniqueIds = new Set(STOOL_CRITIQUES.map((c) => c.id));
+    expect(uniqueEn.size).toBe(STOOL_CRITIQUES.length);
+    expect(uniqueZh.size).toBe(STOOL_CRITIQUES.length);
+    expect(uniqueIds.size).toBe(STOOL_CRITIQUES.length);
+
+    for (const id of archetypeIds) {
+      const count = STOOL_CRITIQUES.filter((c) => c.archetypeId === id).length;
+      expect(count).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('respects database string length limits and player-facing copy hygiene', () => {
+    for (const archetype of Object.values(STOOL_ARCHETYPES)) {
+      expect(archetype.nameEn.length).toBeLessThanOrEqual(60);
+      expect(archetype.nameZh.length).toBeLessThanOrEqual(60);
+      const strings = [
+        archetype.badgeEn,
+        archetype.badgeZh,
+        archetype.nameEn,
+        archetype.nameZh,
+        archetype.taglineEn,
+        archetype.taglineZh,
+      ];
+      for (const s of strings) {
+        expect(s).not.toMatch(/\bAF[12]\b/i);
+        expect(s).not.toContain('第几天');
+        expect(s.toLowerCase()).not.toContain('bosskira');
+        expect(s.toLowerCase()).not.toContain('zykco');
+      }
+    }
+
+    for (const critique of STOOL_CRITIQUES) {
+      expect(critique.en.length).toBeLessThanOrEqual(500);
+      expect(critique.zh.length).toBeLessThanOrEqual(500);
+      for (const s of [critique.en, critique.zh]) {
+        expect(s).not.toMatch(/\bAF[12]\b/i);
+        expect(s).not.toContain('第几天');
+        expect(s.toLowerCase()).not.toContain('bosskira');
+        expect(s.toLowerCase()).not.toContain('zykco');
+      }
+    }
+  });
+
+  it('reaches all 18 distinct stool archetypes across representative inputs', () => {
+    const cases: Array<[StoolArchetypeId, Parameters<typeof resolveStoolArchetype>[0]]> = [
+      ['golden_imperial', { bristolType: 4, colorVariant: 'brown', healthScore: 90, af1Triggered: false, af2Triggered: false }],
+      ['velvet_classic', { bristolType: 4, colorVariant: 'brown', healthScore: 76, af1Triggered: false, af2Triggered: false }],
+      ['matcha_zen', { bristolType: 3, colorVariant: 'green', healthScore: 72, af1Triggered: false, af2Triggered: false }],
+      ['kangkong_tornado', { bristolType: 6, colorVariant: 'green', healthScore: 30, af1Triggered: true, af2Triggered: false }],
+      ['boba_ammo', { bristolType: 1, colorVariant: 'brown', healthScore: 18, af1Triggered: false, af2Triggered: true }],
+      ['chili_boba', { bristolType: 1, colorVariant: 'red', healthScore: 12, af1Triggered: false, af2Triggered: true, hemorrhoidTriggered: true }],
+      ['dino_fossil', { bristolType: 2, colorVariant: 'brown', healthScore: 32, af1Triggered: false, af2Triggered: true }],
+      ['desert_baguette', { bristolType: 3, colorVariant: 'brown', healthScore: 58, af1Triggered: false, af2Triggered: false }],
+      ['buttery_slip', { bristolType: 5, colorVariant: 'yellow', healthScore: 46, af1Triggered: false, af2Triggered: false }],
+      ['grease_avalanche', { bristolType: 6, colorVariant: 'yellow', healthScore: 22, af1Triggered: true, af2Triggered: false }],
+      ['mochi_squad', { bristolType: 5, colorVariant: 'brown', healthScore: 54, af1Triggered: false, af2Triggered: false }],
+      ['ghost_latte', { bristolType: 3, colorVariant: 'pale', healthScore: 48, af1Triggered: false, af2Triggered: false }],
+      ['midnight_jazz', { bristolType: 3, colorVariant: 'dark', healthScore: 50, af1Triggered: false, af2Triggered: false }],
+      ['cili_inferno', { bristolType: 5, colorVariant: 'red', healthScore: 40, af1Triggered: false, af2Triggered: false }],
+      ['sambal_tsunami', { bristolType: 7, colorVariant: 'red', healthScore: 8, af1Triggered: true, af2Triggered: false }],
+      ['bargain_chaos', { bristolType: 6, colorVariant: 'brown', healthScore: 18, af1Triggered: true, af2Triggered: false, mealsSummary: [eat('sm_cup_noodles', 'near_expiry')] }],
+      ['congee_halo', { bristolType: 3, colorVariant: 'brown', healthScore: 55, af1Triggered: false, af2Triggered: true, mealsSummary: [eat('free_plain_congee')] }],
+      ['hemorrhoid_warrior', { bristolType: 4, colorVariant: 'brown', healthScore: 55, af1Triggered: false, af2Triggered: false, hemorrhoidCount: 2, hemorrhoidTriggered: true }],
+    ];
+
+    const seen = new Set<StoolArchetypeId>();
+    for (const [expected, input] of cases) {
+      const result = resolveStoolArchetype(input);
+      expect(result.id).toBe(expected);
+      seen.add(result.id);
+    }
+    expect(seen.size).toBe(18);
+  });
+
+  it('picks critiques deterministically and cycles across variants for consecutive seeds', () => {
+    const a1 = pickStoolCritique('golden_imperial', 10);
+    const a2 = pickStoolCritique('golden_imperial', 10);
+    const b = pickStoolCritique('golden_imperial', 11);
+    expect(a1).toEqual(a2);
+    expect(a1.id).not.toBe(b.id);
+    expect(a1.archetypeId).toBe('golden_imperial');
+    expect(b.archetypeId).toBe('golden_imperial');
   });
 });
