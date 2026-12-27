@@ -25,6 +25,7 @@ import {
   STARTING_BAG_CAPACITY,
   STARTING_MONEY,
   aggregateNutrition,
+  canGoToToilet,
   checkAf1Triggered,
   checkAf2LowFiber,
   computeFlushEarnings,
@@ -32,7 +33,10 @@ import {
   getAppraisalFee,
   getEffectiveFullness,
   getMaxFullness,
+  getMinToiletFullness,
+  getPoorStreakPenaltyPct,
   hasEatenCongeeToday,
+  isPoorStool,
 } from '../nutrition';
 
 const PERFECT_RUN: MinigameResult = {
@@ -488,5 +492,43 @@ describe('stool status archetypes & appraiser critiques', () => {
     expect(a1.id).not.toBe(b.id);
     expect(a1.archetypeId).toBe('golden_imperial');
     expect(b.archetypeId).toBe('golden_imperial');
+  });
+
+  it('enforces >=30% minimum toilet fullness and progressive poor-stool streak penalty', () => {
+    expect(getMinToiletFullness(100)).toBe(30);
+    expect(canGoToToilet(29, 100)).toBe(false);
+    expect(canGoToToilet(30, 100)).toBe(true);
+    expect(getMinToiletFullness(70)).toBe(21);
+    expect(canGoToToilet(20, 70)).toBe(false);
+    expect(canGoToToilet(21, 70)).toBe(true);
+    // Free plain congee (+35) always unlocks toilet even with Roomy Belly +10 (max 110 -> need 33).
+    expect(canGoToToilet(35, 110)).toBe(true);
+
+    expect(isPoorStool(1, 30)).toBe(true);
+    expect(isPoorStool(6, 20)).toBe(true);
+    expect(isPoorStool(3, 49)).toBe(true);
+    expect(isPoorStool(3, 50)).toBe(false);
+    expect(isPoorStool(4, 90)).toBe(false);
+
+    expect(getPoorStreakPenaltyPct(0)).toBe(0);
+    expect(getPoorStreakPenaltyPct(1)).toBe(20);
+    expect(getPoorStreakPenaltyPct(2)).toBe(35);
+    expect(getPoorStreakPenaltyPct(3)).toBe(50);
+    expect(getPoorStreakPenaltyPct(4)).toBe(65);
+    expect(getPoorStreakPenaltyPct(5)).toBe(75);
+    expect(getPoorStreakPenaltyPct(10)).toBe(75);
+
+    // Poor stools shrink progressively; healthy Type 4 stools receive zero penalty.
+    const s0 = computeFlushEarnings(1, 20, 0, null, 0);
+    const s1 = computeFlushEarnings(1, 20, 0, null, 1);
+    const s2 = computeFlushEarnings(1, 20, 0, null, 2);
+    const s3 = computeFlushEarnings(1, 20, 0, null, 3);
+    const s5 = computeFlushEarnings(1, 20, 0, null, 5);
+    expect(s1).toBeLessThan(s0);
+    expect(s2).toBeLessThan(s1);
+    expect(s3).toBeLessThan(s2);
+    expect(s5).toBeLessThan(s3);
+
+    expect(computeFlushEarnings(4, 85, 0, null, 5)).toBe(computeFlushEarnings(4, 85, 0, null, 0));
   });
 });

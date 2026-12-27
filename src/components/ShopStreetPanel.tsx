@@ -7,7 +7,7 @@ import {
 } from '../data/foodStatuses';
 import { I18N } from '../data/i18n';
 import { FREE_PLAIN_CONGEE, getFoodById, getFoodsByShop, SHOPS } from '../data/shops';
-import { hasEatenCongeeToday } from '../engine/nutrition';
+import { canGoToToilet, getMinToiletFullness, hasEatenCongeeToday } from '../engine/nutrition';
 import type {
   ConsumedFood,
   FoodItem,
@@ -80,6 +80,9 @@ export function ShopStreetPanel({
   }, [selectedFoodId, shopMenu]);
 
   const isFull = fullness >= maxFullness;
+  const minToiletFullness = getMinToiletFullness(maxFullness);
+  const canToilet = canGoToToilet(fullness, maxFullness);
+  const needForToilet = Math.max(0, minToiletFullness - fullness);
   const congeeUsedToday = hasEatenCongeeToday(consumedFoods);
   const remainingFullness = Math.max(0, maxFullness - fullness);
   const lowMoney = money < 5;
@@ -247,9 +250,20 @@ export function ShopStreetPanel({
         <button
           type="button"
           className={`toilet-cta-pill ${isFull ? 'toilet-cta-pill--urgent' : ''}`}
+          disabled={!canToilet}
+          style={!canToilet ? { opacity: 0.48, cursor: 'not-allowed' } : undefined}
+          title={!canToilet ? t.shops.minFullnessHint : undefined}
           onClick={onGoToilet}
         >
-          <span>{lang === 'zh' ? '去厕所' : 'Toilet'}</span>
+          <span>
+            {canToilet
+              ? lang === 'zh'
+                ? '去厕所'
+                : 'Toilet'
+              : lang === 'zh'
+                ? '需≥30%'
+                : '≥30%'}
+          </span>
           <ArrowRight size={13} />
         </button>
       </div>
@@ -402,13 +416,27 @@ export function ShopStreetPanel({
               renderFoodDetail(FREE_PLAIN_CONGEE, null)}
           </div>
 
-          <button
-            type="button"
-            className="pop-btn pop-btn--surface pop-btn--block"
-            onClick={onGoToilet}
-          >
-            🌙 {t.shops.skipToNight}
-          </button>
+          <div className="stack-xs">
+            <button
+              type="button"
+              className="pop-btn pop-btn--surface pop-btn--block"
+              disabled={!canToilet}
+              onClick={onGoToilet}
+            >
+              🌙 {t.shops.skipToNight}
+              {!canToilet ? (lang === 'zh' ? ` (需≥30%饱)` : ' (Need ≥30%)') : ''}
+            </button>
+            {!canToilet && (
+              <div
+                className="muted tabular"
+                style={{ textAlign: 'center', fontSize: '0.72rem' }}
+              >
+                {lang === 'zh'
+                  ? `再吃 +${needForToilet} 饱腹度才能去拉屎（免费清粥 +35！）`
+                  : `Eat +${needForToilet} more fullness first (Free Congee gives +35!)`}
+              </div>
+            )}
+          </div>
         </>
       ) : (
         /* Shop Menu View */

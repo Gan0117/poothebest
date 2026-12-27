@@ -2,9 +2,12 @@ import type { Session } from '@supabase/supabase-js';
 import { getEffectiveFoodPrice, FOOD_STATUSES } from '../data/foodStatuses';
 import { getFoodById } from '../data/shops';
 import {
+  canGoToToilet,
+  computeFlushEarnings,
   getEffectiveFullness,
   getMaxFullness,
   hasEatenCongeeToday,
+  isPoorStool,
 } from '../engine/nutrition';
 import { getPassiveEffectByCode } from '../data/stoolEffects';
 import { supabase } from '../lib/supabase';
@@ -54,6 +57,7 @@ interface ProfileRow {
   money: number | string;
   current_day: number;
   daily_meals?: ConsumedFood[] | null;
+  poor_stool_streak?: number | null;
   bag_capacity?: number;
   onboarding_completed: boolean;
   debuff_af1_max_fullness: boolean;
@@ -181,6 +185,7 @@ function mapProfileRow(row: ProfileRow, isGuest: boolean): PlayerProfile {
     money: Number(row.money),
     currentDay: Number(row.current_day),
     dailyMeals: Array.isArray(row.daily_meals) ? row.daily_meals : [],
+    poorStoolStreak: Number(row.poor_stool_streak ?? 0),
     bagCapacity: Number(row.bag_capacity ?? 5),
     onboardingCompleted: Boolean(row.onboarding_completed),
     debuffAf1MaxFullness: Boolean(row.debuff_af1_max_fullness),
@@ -250,6 +255,7 @@ function readGuestState(): GuestState | null {
       profile: {
         ...parsed.profile,
         dailyMeals: Array.isArray(parsed.profile.dailyMeals) ? parsed.profile.dailyMeals : [],
+        poorStoolStreak: Number(parsed.profile.poorStoolStreak ?? 0),
         bagCapacity: Number(parsed.profile.bagCapacity ?? 5),
       },
       records: Array.isArray(parsed.records)
@@ -587,6 +593,7 @@ export async function signInAsGuest(
         money: 30,
         currentDay: 1,
         dailyMeals: [],
+        poorStoolStreak: 0,
         bagCapacity: 5,
         onboardingCompleted: false,
         debuffAf1MaxFullness: false,
@@ -618,7 +625,7 @@ export async function loadProfile(userId?: string): Promise<PlayerProfile | null
     const { data, error } = await supabase
       .from('profiles')
       .select(
-        'id, username, gender, avatar_config, language, money, current_day, daily_meals, bag_capacity, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
+        'id, username, gender, avatar_config, language, money, current_day, daily_meals, poor_stool_streak, bag_capacity, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
       )
       .eq('id', targetId)
       .maybeSingle();
@@ -807,8 +814,26 @@ export async function completeDayStool(
 
   const guest = readGuestState();
   if (!guest) throw new Error('No active player profile found.');
+  const activeEffect = guest.activeRanking
+    ? getPassiveEffectByCode(guest.activeRanking.passiveEffectCode)
+    : null;
+  const maxFull = getMaxFullness(guest.profile.debuffAf1MaxFullness, activeEffect);
+  const curFull = getEffectiveFullness(guest.profile.dailyMeals ?? []);
+  if (!payload.af1Triggered && !canGoToToilet(curFull, maxFull)) {
+    throw new Error('Need at least 30% fullness to use the toilet.');
+  }
+
+  const safeScore = Math.round(payload.healthScore);
   const flushEarnings =
-    payload.actionTaken === 'flushed' ? roundRm(Math.max(0, payload.flushEarnings)) : 0;
+    payload.actionTaken === 'flushed'
+      ? computeFlushEarnings(
+          payload.bristolType,
+          safeScore,
+          0,
+          activeEffect,
+          guest.profile.poorStoolStreak,
+        )
+      : 0;
   const appraisalFee =
     payload.actionTaken === 'appraised' ? roundRm(Math.max(0, payload.appraisalFee)) : 0;
   const inBag =
@@ -838,7 +863,7 @@ export async function completeDayStool(
     dayNumber: guest.profile.currentDay,
     bristolType: payload.bristolType,
     colorVariant: payload.colorVariant,
-    healthScore: Math.round(payload.healthScore),
+    healthScore: safeScore,
     minigameStats: payload.minigameStats,
     mealsSummary: payload.mealsSummary,
     af1Triggered: payload.af1Triggered,
@@ -853,11 +878,15 @@ export async function completeDayStool(
     passiveEffectValue: payload.passiveEffectValue,
     createdAt: new Date().toISOString(),
   };
+  const nextStreak = isPoorStool(payload.bristolType, safeScore)
+    ? Math.min(99, guest.profile.poorStoolStreak + 1)
+    : 0;
   const updatedProfile: PlayerProfile = {
     ...guest.profile,
     money: nextMoney,
     currentDay: guest.profile.currentDay + 1,
     dailyMeals: [],
+    poorStoolStreak: nextStreak,
     debuffAf1MaxFullness: payload.af1Triggered,
     debuffAf2Constipation: payload.af2Triggered,
   };
@@ -1101,7 +1130,16 @@ export async function flushBagStool(
   if (!target || !target.inBag || target.actionTaken !== 'stored') {
     throw new Error('Only unappraised stored stools can be flushed.');
   }
-  const earnings = roundRm(Math.max(0, flushEarnings));
+  const activeEffect = guest.activeRanking
+    ? getPassiveEffectByCode(guest.activeRanking.passiveEffectCode)
+    : null;
+  const earnings = computeFlushEarnings(
+    target.bristolType,
+    target.healthScore,
+    0,
+    activeEffect,
+    guest.profile.poorStoolStreak,
+  );
   const updatedRecord: StoolRecord = {
     ...target,
     inBag: false,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Archive, Award, Coins, Droplets, Sparkles, UserCheck } from 'lucide-react';
 import { getBlindRevealDescription, getBristolInfo, I18N } from '../data/i18n';
+import { getPoorStreakPenaltyPct, isPoorStool } from '../engine/nutrition';
 import type {
   Language,
   MinigameResult,
@@ -29,6 +30,7 @@ interface StoolRevealPanelProps {
   money: number;
   isGuest: boolean;
   rankBonusPct: number;
+  poorStoolStreak: number;
   activeEffect: StoolPassiveEffect | null;
   currentRanked: RankingEntry | null;
   bagCount: number;
@@ -53,6 +55,7 @@ export function StoolRevealPanel({
   money,
   isGuest,
   rankBonusPct,
+  poorStoolStreak,
   activeEffect,
   currentRanked,
   bagCount,
@@ -102,6 +105,8 @@ export function StoolRevealPanel({
     blindSeed,
   );
   const isAppraised = decision === 'appraised';
+  const streakPenaltyPct = getPoorStreakPenaltyPct(poorStoolStreak);
+  const tonightWasPoor = isPoorStool(evaluation.bristolType, evaluation.healthScore);
   const canAffordAppraise = money >= evaluation.appraisalFee;
   const hasFlushPassive =
     activeEffect?.code === 'flush_bonus_5pct' || activeEffect?.code === 'flush_bonus_8pct';
@@ -279,6 +284,16 @@ export function StoolRevealPanel({
       {/* Strictly Exclusive Action Phase: Side-by-Side Decision Deck */}
       {decision === 'pending' && (
         <div className="stack-xs">
+          {poorStoolStreak > 0 && (
+            <div className="inline-alert inline-alert--warn tabular" style={{ justifyContent: 'center' }}>
+              <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+              <span>
+                {lang === 'zh'
+                  ? `连拉不好 ×${poorStoolStreak}：若今晚再拉不好，冲水收益 -${streakPenaltyPct}%`
+                  : `Poor streak ×${poorStoolStreak}: -${streakPenaltyPct}% flush cash if tonight is poor`}
+              </span>
+            </div>
+          )}
           <div
             style={{
               textAlign: 'center',
@@ -413,6 +428,25 @@ export function StoolRevealPanel({
                 ? '哗啦啦冲干净啦，零用钱稳稳入袋！'
                 : 'Swirl & sparkle! Cash safely in your kopi wallet.'}
             </p>
+            {poorStoolStreak > 0 && (
+              <p
+                className="tabular"
+                style={{
+                  margin: '6px 0 0',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  color: tonightWasPoor ? 'var(--cili-dark)' : 'var(--pandan-dark)',
+                }}
+              >
+                {tonightWasPoor
+                  ? lang === 'zh'
+                    ? `连拉不好 ×${poorStoolStreak} 生效，本次收益 -${streakPenaltyPct}%（养好肠胃可重置！）`
+                    : `Poor streak ×${poorStoolStreak} applied (-${streakPenaltyPct}%). Eat healthy to reset!`
+                  : lang === 'zh'
+                    ? '🎉 健康达标！已重置「连拉不好」减益！'
+                    : '🎉 Healthy log! Poor streak penalty cleared!'}
+              </p>
+            )}
           </div>
           <button
             type="button"

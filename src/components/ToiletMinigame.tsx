@@ -124,7 +124,11 @@ export function ToiletMinigame({
   const isPainFlashing = gauge.painPulse > 0.15;
 
   return (
-    <div className="stack-sm">
+    <div
+      className="stack-sm toilet-minigame"
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    >
       {/* Dark Arcade Rhythm Console */}
       <div className="arcade-console">
         <div className="row-between">
@@ -288,9 +292,13 @@ export function ToiletMinigame({
       <div className="stack-xs" style={{ marginTop: 2 }}>
         <button
           type="button"
+          draggable={false}
           className={`push-pad ${pressing ? 'push-pad--pressing' : ''} ${
             isPainFlashing ? 'push-pad--danger' : ''
           }`}
+          onMouseDown={(e) => e.preventDefault()}
+          onContextMenu={(e) => e.preventDefault()}
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={(e) => {
             e.preventDefault();
             try {
@@ -305,7 +313,7 @@ export function ToiletMinigame({
           onPointerCancel={() => setPressed(false)}
           aria-pressed={pressing}
         >
-          {t.minigame.pushBtn} 💪
+          <span style={{ pointerEvents: 'none' }}>{t.minigame.pushBtn} 💪</span>
         </button>
         <div
           style={{

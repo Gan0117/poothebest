@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { I18N } from '../data/i18n';
+import { getPoorStreakPenaltyPct } from '../engine/nutrition';
 import type { Language, PlayerProfile, StoolPassiveEffect } from '../types/game';
 
 interface TopHudProps {
@@ -54,6 +55,7 @@ export function TopHud({
   const [showBuffPopover, setShowBuffPopover] = useState(false);
 
   const pct = maxFullness > 0 ? Math.min(100, Math.round((fullness / maxFullness) * 100)) : 0;
+  const streakPenaltyPct = getPoorStreakPenaltyPct(profile.poorStoolStreak);
   const dockNight = isNight ? 'dock-btn--night' : '';
 
   return (
@@ -195,6 +197,18 @@ export function TopHud({
             {lang === 'zh' ? '便秘' : 'Constipated'}
           </span>
         )}
+        {profile.poorStoolStreak > 0 && (
+          <span
+            className="hud-debuff-chip hud-debuff-chip--af1 tabular"
+            title={
+              lang === 'zh'
+                ? `${t.hud.poorStreakLabel} ×${profile.poorStoolStreak}：继续拉不好冲水少赚 ${streakPenaltyPct}%`
+                : `${t.hud.poorStreakLabel} ×${profile.poorStoolStreak}: -${streakPenaltyPct}% flush cash if poor again`
+            }
+          >
+            📉×{profile.poorStoolStreak} -{streakPenaltyPct}%
+          </span>
+        )}
       </div>
 
       {/* Active Buff & Debuff Popover */}
@@ -233,7 +247,9 @@ export function TopHud({
                 : 'Appraise a stool and equip it on your ranked throne to activate its passive buff!'}
             </span>
           )}
-          {(profile.debuffAf1MaxFullness || profile.debuffAf2Constipation) && (
+          {(profile.debuffAf1MaxFullness ||
+            profile.debuffAf2Constipation ||
+            profile.poorStoolStreak > 0) && (
             <div
               className="stack-xs"
               style={{ marginTop: 8, paddingTop: 7, borderTop: '1.5px dashed var(--hairline-strong)' }}
@@ -246,6 +262,14 @@ export function TopHud({
               {profile.debuffAf2Constipation && (
                 <span style={{ color: 'var(--durian-ink)', fontSize: '0.74rem', fontWeight: 700 }}>
                   ⚠️ {t.hud.debuffAf2}
+                </span>
+              )}
+              {profile.poorStoolStreak > 0 && (
+                <span style={{ color: 'var(--cili-dark)', fontSize: '0.74rem', fontWeight: 700 }}>
+                  📉{' '}
+                  {lang === 'zh'
+                    ? `连拉不好 ×${profile.poorStoolStreak}：若继续拉不好，冲水收益 -${streakPenaltyPct}%（拉出健康便便即可重置！）`
+                    : `Poor streak ×${profile.poorStoolStreak}: flush earnings -${streakPenaltyPct}% if poor again (healthy log resets it!)`}
                 </span>
               )}
             </div>

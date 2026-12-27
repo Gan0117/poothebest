@@ -14,6 +14,7 @@ import { FREE_PLAIN_CONGEE } from './data/shops';
 import { getPassiveEffectByCode } from './data/stoolEffects';
 import { resolveStoolArchetype } from './data/stoolStatuses';
 import {
+  canGoToToilet,
   checkAf1Triggered,
   computeFlushEarnings,
   evaluateDailyStool,
@@ -161,6 +162,7 @@ export default function App() {
   const [revealDecision, setRevealDecision] = useState<
     'pending' | 'flushed' | 'appraised' | 'stored'
   >('pending');
+  const [revealStartStreak, setRevealStartStreak] = useState(0);
   const [savedRecord, setSavedRecord] = useState<StoolRecord | null>(null);
   const [revealBusy, setRevealBusy] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
@@ -458,13 +460,20 @@ export default function App() {
     ],
   );
 
-  const handleGoToilet = useCallback(() => {
-    setActiveShopId(null);
-    setIsNight(true);
-    setStrainIntensity(0);
-    setHemorrhoidFlash(false);
-    setPhase('toilet');
-  }, []);
+  const handleGoToilet = useCallback(
+    (forceEmergency = false) => {
+      if (!forceEmergency && !canGoToToilet(fullness, maxFullness)) {
+        showToast(t.shops.minFullnessHint);
+        return;
+      }
+      setActiveShopId(null);
+      setIsNight(true);
+      setStrainIntensity(0);
+      setHemorrhoidFlash(false);
+      setPhase('toilet');
+    },
+    [fullness, maxFullness, showToast, t.shops.minFullnessHint],
+  );
 
   const handleTelemetry = useCallback((strain: number, flash: boolean) => {
     setStrainIntensity(strain);
@@ -480,8 +489,10 @@ export default function App() {
         prevAf2Debuff: profile.debuffAf2Constipation,
         activeEffect,
         rankBonusPct,
+        poorStoolStreak: profile.poorStoolStreak,
         dayNumber: profile.currentDay,
       });
+      setRevealStartStreak(profile.poorStoolStreak);
       setMinigameResult(result);
       setEvaluation(evalRes);
       setRevealDecision('pending');
@@ -682,6 +693,7 @@ export default function App() {
           record.healthScore,
           rankBonusPct,
           activeEffect,
+          profile?.poorStoolStreak ?? 0,
         );
         const res = await flushBagStool(record.id, earnings);
         setProfile(res.profile);
@@ -695,7 +707,7 @@ export default function App() {
         setBagBusyId(null);
       }
     },
-    [rankBonusPct, activeEffect, lang, showToast],
+    [profile?.poorStoolStreak, rankBonusPct, activeEffect, lang, showToast],
   );
 
   const handleAppraiseBagStool = useCallback(
@@ -882,7 +894,7 @@ export default function App() {
                 onMealSlotChange={setMealSlot}
                 onSelectShop={setActiveShopId}
                 onBuyFood={handleBuyFood}
-                onGoToilet={handleGoToilet}
+                onGoToilet={() => handleGoToilet(false)}
               />
             ) : phase === 'toilet' && profile ? (
               <ToiletMinigame
@@ -900,6 +912,7 @@ export default function App() {
                 money={profile.money}
                 isGuest={profile.isGuest}
                 rankBonusPct={rankBonusPct}
+                poorStoolStreak={revealStartStreak}
                 activeEffect={activeEffect}
                 currentRanked={activeRankedStool}
                 bagCount={bagStools.length}
@@ -954,7 +967,7 @@ export default function App() {
               <button
                 type="button"
                 className="pop-btn pop-btn--cili pop-btn--block"
-                onClick={handleGoToilet}
+                onClick={() => handleGoToilet(true)}
               >
                 {lang === 'zh' ? '冲去厕所！' : 'Rush to Toilet!'}
               </button>

@@ -46,6 +46,7 @@ export interface I18nStrings {
     noBuff: string;
     debuffAf1: string;
     debuffAf2: string;
+    poorStreakLabel: string;
     goToilet: string;
     ranking: string;
     avatar: string;
@@ -60,6 +61,7 @@ export interface I18nStrings {
     congeeUsed: string;
     skipToNight: string;
     fullHint: string;
+    minFullnessHint: string;
     brokeHint: string;
     statusLabel: string;
     ingredientsLabel: string;
@@ -262,6 +264,7 @@ export const I18N: Record<Language, I18nStrings> = {
       noBuff: 'None ranked yet',
       debuffAf1: 'Sensitive Tummy (Max Fullness Reduced)',
       debuffAf2: 'Constipated (Harder Push Today)',
+      poorStreakLabel: 'Poor Streak',
       goToilet: 'Go Toilet',
       ranking: 'Ranking',
       avatar: 'Avatar',
@@ -276,6 +279,7 @@ export const I18N: Record<Language, I18nStrings> = {
       congeeUsed: '1/1 Today',
       skipToNight: 'Skip to Night Toilet',
       fullHint: 'Walao, stomach full already! Head to the toilet.',
+      minFullnessHint: 'Eat to at least 30% fullness before hitting the toilet!',
       brokeHint: 'Not enough RM — try free congee or skip to night!',
       statusLabel: 'Status',
       ingredientsLabel: 'What’s inside',
@@ -476,6 +480,7 @@ export const I18N: Record<Language, I18nStrings> = {
       noBuff: '暂未上榜',
       debuffAf1: '肠胃敏感（今日饱腹上限降低）',
       debuffAf2: '便秘警告（今晚要更用力）',
+      poorStreakLabel: '连拉不好',
       goToilet: '去拉屎',
       ranking: '排行榜',
       avatar: '换装',
@@ -490,6 +495,7 @@ export const I18N: Record<Language, I18nStrings> = {
       congeeUsed: '今日已吃 1/1',
       skipToNight: '直接跳过到夜晚',
       fullHint: '哇老，吃撑了啦！快去厕所报到。',
+      minFullnessHint: '至少吃满 30% 饱腹度才能去拉屎哦！',
       brokeHint: 'RM 不够啦，喝碗免费清粥或直接去厕所！',
       statusLabel: '状态',
       ingredientsLabel: '里面有什么',

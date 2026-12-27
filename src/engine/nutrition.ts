@@ -15,6 +15,7 @@ import { TOTAL_DURATION_SEC } from './toiletGauge';
 
 export const BASE_MAX_FULLNESS = 100;
 export const AF1_MAX_FULLNESS = 70;
+export const MIN_TOILET_FULLNESS_RATIO = 0.3;
 export const BASE_APPRAISAL_FEE = 12;
 export const STARTING_MONEY = 30;
 export const MAX_CONGEE_PER_DAY = 1;
@@ -22,6 +23,27 @@ export const STARTING_BAG_CAPACITY = 5;
 export const BAG_SLOT_COST_RM = 10;
 
 const MIN_DAILY_FIBER = 28;
+
+export function getMinToiletFullness(maxFullness: number): number {
+  return Math.ceil(maxFullness * MIN_TOILET_FULLNESS_RATIO);
+}
+
+export function canGoToToilet(fullness: number, maxFullness: number): boolean {
+  return fullness >= getMinToiletFullness(maxFullness);
+}
+
+export function isPoorStool(bristolType: BristolType, healthScore: number): boolean {
+  return bristolType <= 2 || bristolType >= 6 || healthScore < 50;
+}
+
+export function getPoorStreakPenaltyPct(streak: number): number {
+  if (streak <= 0) return 0;
+  if (streak === 1) return 20;
+  if (streak === 2) return 35;
+  if (streak === 3) return 50;
+  if (streak === 4) return 65;
+  return 75;
+}
 
 export function hasEatenCongeeToday(consumedFoods: ConsumedFood[]): boolean {
   return (
@@ -353,6 +375,7 @@ export interface EvaluateDailyStoolInput {
   prevAf2Debuff: boolean;
   activeEffect?: StoolPassiveEffect | null;
   rankBonusPct?: number;
+  poorStoolStreak?: number;
   dayNumber: number;
   seed?: number;
 }
@@ -362,6 +385,7 @@ export function computeFlushEarnings(
   healthScore: number,
   rankBonusPct = 0,
   activeEffect?: StoolPassiveEffect | null,
+  poorStoolStreak = 0,
 ): number {
   let earnings = BRISTOL_FLUSH_BASE[bristolType] * (0.75 + (healthScore / 100) * 0.55);
   if (rankBonusPct > 0) {
@@ -373,6 +397,10 @@ export function computeFlushEarnings(
   ) {
     earnings *= 1 + activeEffect.value / 100;
   }
+  if (poorStoolStreak > 0 && isPoorStool(bristolType, healthScore)) {
+    const penaltyPct = getPoorStreakPenaltyPct(poorStoolStreak);
+    earnings *= 1 - penaltyPct / 100;
+  }
   return round2(earnings);
 }
 
@@ -382,6 +410,7 @@ export function evaluateDailyStool({
   prevAf2Debuff,
   activeEffect = null,
   rankBonusPct = 0,
+  poorStoolStreak = 0,
   dayNumber,
   seed,
 }: EvaluateDailyStoolInput): StoolEvaluation {
@@ -454,6 +483,7 @@ export function evaluateDailyStool({
     healthScore,
     rankBonusPct,
     activeEffect,
+    poorStoolStreak,
   );
 
   const appraisalFee = getAppraisalFee(activeEffect);
