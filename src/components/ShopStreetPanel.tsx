@@ -7,6 +7,7 @@ import {
 } from '../data/foodStatuses';
 import { I18N } from '../data/i18n';
 import { FREE_PLAIN_CONGEE, getFoodById, getFoodsByShop, SHOPS } from '../data/shops';
+import { hasEatenCongeeToday } from '../engine/nutrition';
 import type {
   ConsumedFood,
   FoodItem,
@@ -70,6 +71,7 @@ export function ShopStreetPanel({
   }, [selectedFoodId, shopMenu]);
 
   const isFull = fullness >= maxFullness;
+  const congeeUsedToday = hasEatenCongeeToday(consumedFoods);
   const remainingFullness = Math.max(0, maxFullness - fullness);
   const lowMoney = money < 5;
 
@@ -375,17 +377,19 @@ export function ShopStreetPanel({
                 type="button"
                 className="pop-btn pop-btn--durian pop-btn--sm pop-btn--pill tabular"
                 style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                disabled={buying || isFull}
-                onClick={() =>
+                disabled={buying || isFull || congeeUsedToday}
+                onClick={() => {
+                  if (congeeUsedToday) return;
                   setSelectedFoodId((prev) =>
                     prev === FREE_PLAIN_CONGEE.id ? null : FREE_PLAIN_CONGEE.id,
-                  )
-                }
+                  );
+                }}
               >
-                RM 0.00
+                {congeeUsedToday ? t.shops.congeeUsed : 'RM 0.00'}
               </button>
             </div>
-            {selectedEntry?.food.id === FREE_PLAIN_CONGEE.id &&
+            {!congeeUsedToday &&
+              selectedEntry?.food.id === FREE_PLAIN_CONGEE.id &&
               renderFoodDetail(FREE_PLAIN_CONGEE, null)}
           </div>
 

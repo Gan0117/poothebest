@@ -11,13 +11,22 @@ import { FOOD_STATUSES } from '../data/foodStatuses';
 import { getCritique } from '../data/i18n';
 import { getFoodById } from '../data/shops';
 import { rollStoolPassiveEffect } from '../data/stoolEffects';
+import { TOTAL_DURATION_SEC } from './toiletGauge';
 
 export const BASE_MAX_FULLNESS = 100;
 export const AF1_MAX_FULLNESS = 70;
 export const BASE_APPRAISAL_FEE = 12;
 export const STARTING_MONEY = 30;
+export const MAX_CONGEE_PER_DAY = 1;
 
-const MIN_DAILY_FIBER = 22;
+const MIN_DAILY_FIBER = 28;
+
+export function hasEatenCongeeToday(consumedFoods: ConsumedFood[]): boolean {
+  return (
+    consumedFoods.filter((item) => item.foodId === 'free_plain_congee').length >=
+    MAX_CONGEE_PER_DAY
+  );
+}
 
 const GREEN_FOOD_IDS = new Set([
   'cf_kangkong',
@@ -221,6 +230,7 @@ function computeBristolType(
   minigameResult: MinigameResult,
   af1Triggered: boolean,
   prevAf2Debuff: boolean,
+  totalFullness: number,
 ): BristolType {
   if (consumedFoods.length === 0) {
     return prevAf2Debuff ? 1 : 2;
@@ -228,59 +238,92 @@ function computeBristolType(
 
   let transit = 4.0;
 
-  if (profile.fiber < 12) transit -= 1.6;
-  else if (profile.fiber < MIN_DAILY_FIBER) transit -= 0.9;
-  else if (profile.fiber > 58) transit += 0.4;
+  if (profile.fiber < 14) transit -= 1.7;
+  else if (profile.fiber < MIN_DAILY_FIBER) transit -= 1.0;
+  else if (profile.fiber > 58) transit += 0.45;
 
-  if (profile.hydration < 18) transit -= 0.9;
-  else if (profile.hydration < 34) transit -= 0.4;
+  if (profile.hydration < 24) transit -= 1.1;
+  else if (profile.hydration < 42) transit -= 0.5;
   else if (profile.hydration > 90) transit += 0.25;
 
-  if (profile.processed >= 60) transit -= 0.8;
-  else if (profile.processed >= 38) transit -= 0.4;
+  if (profile.processed >= 50) transit -= 0.9;
+  else if (profile.processed >= 30) transit -= 0.45;
 
-  if (profile.fat >= 78) transit += 1.6;
-  else if (profile.fat >= 54) transit += 0.9;
-  else if (profile.fat >= 42) transit += 0.3;
+  if (profile.fat >= 68) transit += 1.7;
+  else if (profile.fat >= 46) transit += 1.0;
+  else if (profile.fat >= 35) transit += 0.35;
 
-  if (profile.spice >= 75) transit += 1.6;
-  else if (profile.spice >= 45) transit += 0.9;
-  else if (profile.spice >= 28) transit += 0.35;
+  if (profile.spice >= 65) transit += 1.7;
+  else if (profile.spice >= 38) transit += 0.95;
+  else if (profile.spice >= 24) transit += 0.35;
 
-  if (prevAf2Debuff) transit -= 0.9;
+  if (profile.hygiene < 70) transit += 0.45;
+  if (totalFullness < 50) transit -= 0.8;
+
+  if (prevAf2Debuff) transit -= 1.0;
 
   const totalSec =
-    minigameResult.underSec + minigameResult.perfectSec + minigameResult.overSec || 10;
+    minigameResult.underSec + minigameResult.perfectSec + minigameResult.overSec ||
+    TOTAL_DURATION_SEC;
   const underRatio = minigameResult.underSec / totalSec;
   const perfectRatio = minigameResult.perfectSec / totalSec;
   const overRatio = minigameResult.overSec / totalSec;
 
-  if (underRatio >= 0.6) transit -= 0.8;
-  else if (overRatio >= 0.5 && !af1Triggered) transit += 0.35;
+  if (underRatio >= 0.45) transit -= 1.0;
+  else if (overRatio >= 0.4 && !af1Triggered) transit += 0.6;
+  if (minigameResult.hemorrhoidCount >= 1 && !af1Triggered) transit += 0.35;
 
-  if (perfectRatio >= 0.6 && !af1Triggered) {
-    transit += (4.0 - transit) * 0.35;
+  if (perfectRatio >= 0.72 && !af1Triggered) {
+    transit += (4.0 - transit) * 0.15;
   }
 
   if (af1Triggered) {
     const severe =
       profile.hygiene < 28 ||
-      (profile.spice >= 85 && profile.fat >= 65) ||
-      profile.spice >= 115;
+      (profile.spice >= 80 && profile.fat >= 60) ||
+      profile.spice >= 105;
     transit = Math.max(transit, severe ? 6.7 : 6.0);
   }
 
-  return clamp(Math.round(transit), 1, 7) as BristolType;
+  const candidate = clamp(Math.round(transit), 1, 7) as BristolType;
+
+  // Hard gate: Bristol Type 4 (Gold Standard) requires disciplined diet + steady push.
+  if (candidate === 4) {
+    const earnsGold =
+      profile.fiber >= 28 &&
+      profile.hydration >= 38 &&
+      profile.fat <= 42 &&
+      profile.spice <= 25 &&
+      profile.processed <= 35 &&
+      profile.hygiene >= 75 &&
+      perfectRatio >= 0.55 &&
+      !minigameResult.hemorrhoidTriggered &&
+      !prevAf2Debuff &&
+      !af1Triggered &&
+      totalFullness >= 50;
+
+    if (!earnsGold) {
+      return profile.fiber < 28 ||
+        profile.hydration < 38 ||
+        totalFullness < 50 ||
+        prevAf2Debuff ||
+        underRatio > overRatio
+        ? 3
+        : 5;
+    }
+  }
+
+  return candidate;
 }
 
 const BRISTOL_HEALTH_BASE: Record<BristolType, number> = {
-  1: 22,
-  2: 44,
-  3: 68,
-  4: 80,
-  5: 65,
-  6: 30,
-  7: 14,
+  1: 14,
+  2: 30,
+  3: 52,
+  4: 64,
+  5: 48,
+  6: 22,
+  7: 8,
 };
 
 const BRISTOL_FLUSH_BASE: Record<BristolType, number> = {
@@ -322,6 +365,7 @@ export function evaluateDailyStool({
   seed,
 }: EvaluateDailyStoolInput): StoolEvaluation {
   const { profile } = computeNutritionWithMinHygiene(consumedFoods, activeEffect);
+  const totalFullness = getEffectiveFullness(consumedFoods);
   const af1Triggered = checkAf1Triggered(consumedFoods, activeEffect);
   const af2Triggered = checkAf2LowFiber(consumedFoods, activeEffect);
 
@@ -331,6 +375,7 @@ export function evaluateDailyStool({
     minigameResult,
     af1Triggered,
     prevAf2Debuff,
+    totalFullness,
   );
   const colorVariant = determineColorVariant(
     consumedFoods,
@@ -339,20 +384,29 @@ export function evaluateDailyStool({
   );
 
   const totalSec =
-    minigameResult.underSec + minigameResult.perfectSec + minigameResult.overSec || 10;
+    minigameResult.underSec + minigameResult.perfectSec + minigameResult.overSec ||
+    TOTAL_DURATION_SEC;
+  const underRatio = minigameResult.underSec / totalSec;
   const perfectRatio = minigameResult.perfectSec / totalSec;
+  const overRatio = minigameResult.overSec / totalSec;
 
   let rawScore = BRISTOL_HEALTH_BASE[bristolType];
   rawScore += Math.round(perfectRatio * 18);
-  rawScore -= Math.min(18, minigameResult.hemorrhoidCount * 6);
+  rawScore -= Math.min(24, minigameResult.hemorrhoidCount * 8);
+  if (underRatio >= 0.4) rawScore -= 6;
+  if (overRatio >= 0.35) rawScore -= 5;
   rawScore += COLOR_HEALTH_DELTA[colorVariant];
 
-  if (profile.hygiene >= 80) rawScore += 4;
-  if (profile.fiber >= 25 && profile.fiber <= 55) rawScore += 3;
-  if (profile.hydration >= 40) rawScore += 3;
-  if (profile.processed >= 60) rawScore -= 6;
-  if (af1Triggered) rawScore -= 12;
-  if (prevAf2Debuff) rawScore -= 6;
+  if (profile.hygiene >= 85) rawScore += 5;
+  if (profile.hygiene < 68) rawScore -= 6;
+  if (profile.fiber >= 30 && profile.fiber <= 55) rawScore += 5;
+  if (profile.hydration >= 45) rawScore += 4;
+  if (profile.fat <= 30 && profile.spice <= 20 && profile.processed <= 25) rawScore += 4;
+  if (profile.processed >= 45) rawScore -= 8;
+  if (profile.fat >= 55) rawScore -= 7;
+  if (totalFullness < 50) rawScore -= 10;
+  if (af1Triggered) rawScore -= 14;
+  if (prevAf2Debuff) rawScore -= 8;
 
   if (activeEffect?.code === 'health_plus_3' || activeEffect?.code === 'health_plus_5') {
     rawScore += activeEffect.value;
@@ -390,7 +444,7 @@ export function evaluateDailyStool({
     passiveSeed,
   );
 
-  const hasSparkles = bristolType === 4 && healthScore >= 82;
+  const hasSparkles = bristolType === 4 && healthScore >= 85;
   const hasSteam = colorVariant === 'red' || profile.spice >= 45 || bristolType >= 6;
   const hasFlies = bristolType === 1 || bristolType >= 6 || af1Triggered || healthScore < 35;
 

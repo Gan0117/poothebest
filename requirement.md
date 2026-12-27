@@ -4,7 +4,7 @@
 
 ## 1. Product Overview
 
-**PooTheBest** is a 3D online leisure/comedy game set in **2020s Malaysia**, targeting **teenagers**. Each in-game day, players browse local Malaysian eateries and a convenience store to buy meals without seeing raw health numbers. At night, players complete a 10-second toilet-pushing minigame to produce a 3D stool shaped by their diet and pushing technique. Players can **flush** the stool to earn RM (higher health = higher payout) or **pay the Poo Appraiser** to benchmark and submit it to the online community ranking.
+**PooTheBest** is a 3D online leisure/comedy game set in **2020s Malaysia**, targeting **teenagers**. Each in-game day, players browse local Malaysian eateries and a convenience store to buy meals without seeing raw health numbers. At night, players complete a 6-second toilet-pushing minigame to produce a 3D stool shaped by their diet and pushing technique. On reveal, players see only the 3D stool and a brief sensory description (no Bristol grade or score) and must decide whether to **flush** the stool to earn RM (higher health = higher payout) or **pay the Poo Appraiser** to reveal its official benchmark grade and submit it to the online community ranking.
 
 - **Genre:** 3D stylized life-sim / comedic minigame + online leaderboard
 - **Setting:** 2020s Malaysia (Mamak, kopitiam, shophouse street)
@@ -52,7 +52,7 @@ Pure visual direction specification:
 flowchart LR
     A["Login / Signup"] --> B["New-User Guidance"]
     B --> C["Daytime Dining (6 Shops)"]
-    C -->|"Full / Skip to Night"| D["Evening Toilet Minigame (10s)"]
+    C -->|"Full / Skip to Night"| D["Evening Toilet Minigame (6s)"]
     C -->|"AF1: Food Health Too Low"| E["Forced Immediate Toilet"]
     E -->|"Next-day Max Fullness Penalty"| F["3D Stool Reveal"]
     D -->|"AF2: Low Fiber"| G["Constipation (Harder Strain Next Day)"]
@@ -76,11 +76,11 @@ flowchart LR
 ## 5. Toilet Minigame Spec (拉屎游戏机制)
 
 - **Input:** Single tactile push button — **Press = Apply Force (用力)** (supports pointer press/tap and keyboard hold/tap).
-- **Duration:** **10 seconds** total.
+- **Duration:** **6 seconds** total.
 - **Force Gauge Zones:**
   - **Under-Power (力度过低):** Cannot push out smoothly -> constipation / no stool (if dominated by under-power).
-  - **Perfect Zone (最佳力度):** Keep the force box inside this green zone to maximize stool quality and comfort.
-  - **Over-Power (力度过高):** Triggers **Hemorrhoids / Butt Pain (痔疮/屁股痛)** -> **dynamically shrinks the Perfect Zone** for the remainder of the 10-second run.
+  - **Perfect Zone (最佳力度):** Tight initial green zone (`16%` width, narrowed further on AF2) — keep the force box inside to maximize stool quality and comfort.
+  - **Over-Power (力度过高):** Triggers **Hemorrhoids / Butt Pain (痔疮/屁股痛)** -> **dynamically shrinks the Perfect Zone** (down to `6%` floor) for the remainder of the 6-second run.
 - **Scoring Inputs:** Exact accumulated seconds in `(under_sec, perfect_sec, over_sec)` combined with the day's hidden nutritional profile determine final stool type, visual effects, and health score.
 
 ## 6. Stool Health & Visual Benchmark (Bristol Stool Scale)
@@ -140,8 +140,11 @@ Each shop visit can roll dynamic status modifiers on selected dishes:
 ## 8. Economy, Appraised Stool Passive Effects & Online Community Ranking
 
 - **Starting Capital:** **RM 30.00**.
-- **Broke Fallback:** **Free Plain Congee (免费清粥)** — always RM 0.00, fills modest fullness with gentle mild hydration/fiber so the player is never soft-locked, or skip directly to the Night Toilet.
+- **Broke Fallback:** **Free Plain Congee (免费清粥)** — always RM 0.00 (**max 1 bowl per day**), fills modest fullness with gentle mild hydration/fiber so the player is never soft-locked, or skip directly to the Night Toilet.
 - **Food Cost:** Paid in **RM** per item selected (modified by dynamic food status multipliers).
+- **Strict Grading & Blind Reveal:**
+  - Bristol Type 4 (Gold Standard) and high health scores require genuinely balanced nutrition (high fiber, solid hydration, low fat/spice/processed), adequate fullness, and a steady push with zero hemorrhoids.
+  - Before choosing Flush or Appraise, the reveal screen hides the Bristol number, tier label, health score, and exact flush payout — showing only the 3D stool and one short visual/sensory description so players judge for themselves.
 - **Flush vs. Appraise (Strictly Exclusive):**
   - **Flush (冲掉):** Earns RM scaled by stool health score (Type 4 gold standard pays best; Type 1/7 pay least), plus ranking tier bonus and any active stool passive flush bonus; advances to next day.
   - **Appraise (鉴定):** Costs an RM fee per attempt (no flush RM earned), reveals benchmark score + Poo Appraiser critique + a **rolled Passive Effect**, prompts whether to place/replace the stool on the Community Ranking, then advances to next day.

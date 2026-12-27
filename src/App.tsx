@@ -9,12 +9,14 @@ import { StoolRevealPanel } from './components/StoolRevealPanel';
 import { ToiletMinigame } from './components/ToiletMinigame';
 import { TopHud } from './components/TopHud';
 import { I18N } from './data/i18n';
+import { FREE_PLAIN_CONGEE } from './data/shops';
 import { getPassiveEffectByCode } from './data/stoolEffects';
 import {
   checkAf1Triggered,
   evaluateDailyStool,
   getEffectiveFullness,
   getMaxFullness,
+  hasEatenCongeeToday,
 } from './engine/nutrition';
 import { StageCanvas, type SceneMode } from './scene/StageCanvas';
 import {
@@ -283,6 +285,10 @@ export default function App() {
         showToast(t.shops.fullHint);
         return;
       }
+      if (food.id === FREE_PLAIN_CONGEE.id && hasEatenCongeeToday(consumedFoods)) {
+        showToast(t.shops.congeeLimitHit);
+        return;
+      }
       if (profile.money < pricePaid) {
         showToast(t.shops.brokeHint);
         return;
@@ -331,6 +337,7 @@ export default function App() {
       activeEffect,
       lang,
       t.shops.fullHint,
+      t.shops.congeeLimitHit,
       t.shops.brokeHint,
       t.shops.tapauDone,
       showToast,

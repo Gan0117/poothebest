@@ -1,11 +1,11 @@
 import type { MinigameResult, StoolPassiveEffect } from '../types/game';
 
-export const TOTAL_DURATION_SEC = 10;
-export const BASE_PERFECT_ZONE_WIDTH = 0.28;
-export const MIN_PERFECT_ZONE_WIDTH = 0.1;
+export const TOTAL_DURATION_SEC = 6;
+export const BASE_PERFECT_ZONE_WIDTH = 0.16;
+export const MIN_PERFECT_ZONE_WIDTH = 0.06;
 
-const HEMORRHOID_TRIGGER_STREAK_SEC = 0.45;
-const HEMORRHOID_SHRINK_STEP = 0.045;
+const HEMORRHOID_TRIGGER_STREAK_SEC = 0.35;
+const HEMORRHOID_SHRINK_STEP = 0.03;
 const PERFECT_ZONE_CENTER = 0.56;
 
 export interface ToiletGaugeState {
@@ -39,7 +39,7 @@ export function createInitialGaugeState(
 ): ToiletGaugeState {
   const effectBonus =
     activeEffect?.code === 'perfect_zone_plus_6pct' ? activeEffect.value / 100 : 0;
-  const af2Penalty = hasAf2Debuff ? 0.06 : 0;
+  const af2Penalty = hasAf2Debuff ? 0.035 : 0;
   const perfectZoneWidth = clamp(
     round3(BASE_PERFECT_ZONE_WIDTH + effectBonus - af2Penalty),
     MIN_PERFECT_ZONE_WIDTH,

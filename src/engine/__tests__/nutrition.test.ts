@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FOOD_STATUSES, getEffectiveFoodPrice, rollShopMenuStatuses } from '../../data/foodStatuses';
-import { getBristolInfo } from '../../data/i18n';
+import { getBlindRevealDescription, getBristolInfo } from '../../data/i18n';
 import { FOODS, FREE_PLAIN_CONGEE, SHOPS, getFoodById, getFoodsByShop } from '../../data/shops';
 import { getPassiveEffectByCode, rollStoolPassiveEffect } from '../../data/stoolEffects';
-import type { ConsumedFood, MinigameResult } from '../../types/game';
+import type { BristolType, ConsumedFood, MinigameResult, StoolColorVariant } from '../../types/game';
 import {
   AF1_MAX_FULLNESS,
   BASE_APPRAISAL_FEE,
@@ -16,33 +16,34 @@ import {
   getAppraisalFee,
   getEffectiveFullness,
   getMaxFullness,
+  hasEatenCongeeToday,
 } from '../nutrition';
 
 const PERFECT_RUN: MinigameResult = {
-  underSec: 1,
-  perfectSec: 8,
-  overSec: 1,
+  underSec: 0.6,
+  perfectSec: 4.8,
+  overSec: 0.6,
   hemorrhoidCount: 0,
   hemorrhoidTriggered: false,
-  finalPerfectZoneWidth: 0.28,
+  finalPerfectZoneWidth: 0.16,
 };
 
 const UNDER_RUN: MinigameResult = {
-  underSec: 8,
-  perfectSec: 2,
+  underSec: 4.8,
+  perfectSec: 1.2,
   overSec: 0,
   hemorrhoidCount: 0,
   hemorrhoidTriggered: false,
-  finalPerfectZoneWidth: 0.28,
+  finalPerfectZoneWidth: 0.16,
 };
 
 const HEMORRHOID_RUN: MinigameResult = {
-  underSec: 1,
-  perfectSec: 3,
-  overSec: 6,
+  underSec: 0.6,
+  perfectSec: 1.8,
+  overSec: 3.6,
   hemorrhoidCount: 2,
   hemorrhoidTriggered: true,
-  finalPerfectZoneWidth: 0.19,
+  finalPerfectZoneWidth: 0.1,
 };
 
 function eat(foodId: string, statusId: ConsumedFood['statusId'] = null, mealSlot: ConsumedFood['mealSlot'] = 'lunch'): ConsumedFood {
@@ -226,11 +227,11 @@ describe('nutrition & Bristol stool engine', () => {
     expect(getAppraisalFee(discountBuff)).toBe(10.2);
 
     const fiberBuff = getPassiveEffectByCode('fiber_boost_10pct');
-    // jp_edamame_miso has fiber 20 -> without buff AF2 true (<22), with buff 22 -> AF2 false
-    const borderlineFiber = [eat('jp_edamame_miso')];
-    expect(aggregateNutrition(borderlineFiber, null).fiber).toBe(20);
+    // jp_edamame_miso (20) + jp_matcha (6) = 26 (<28 AF2 true); with +10% buff = 28.6 (AF2 false)
+    const borderlineFiber = [eat('jp_edamame_miso'), eat('jp_matcha')];
+    expect(aggregateNutrition(borderlineFiber, null).fiber).toBe(26);
     expect(checkAf2LowFiber(borderlineFiber, null)).toBe(true);
-    expect(aggregateNutrition(borderlineFiber, fiberBuff).fiber).toBe(22);
+    expect(aggregateNutrition(borderlineFiber, fiberBuff).fiber).toBe(28.6);
     expect(checkAf2LowFiber(borderlineFiber, fiberBuff)).toBe(false);
 
     const shieldBuff = getPassiveEffectByCode('af1_shield');
@@ -272,6 +273,45 @@ describe('nutrition & Bristol stool engine', () => {
     expect(healthEval.healthScore).toBe(Math.min(100, baseEval.healthScore + 5));
     expect(flushEval.flushBaseEarnings).toBeGreaterThan(baseEval.flushBaseEarnings);
     expect(getEffectiveFullness([eat('mamak_roti_canai', 'extra_oily')])).toBe(38);
+  });
+
+  it('enforces max 1 free plain congee per day, stricter Type 4 gating, and blind reveal copy', () => {
+    expect(hasEatenCongeeToday([])).toBe(false);
+    expect(hasEatenCongeeToday([eat('free_plain_congee')])).toBe(true);
+
+    // Casual light meal or lone congee must NOT reach Type 4 or score >= 75.
+    const loneCongee = evaluateDailyStool({
+      consumedFoods: [eat('free_plain_congee', null, 'breakfast')],
+      minigameResult: PERFECT_RUN,
+      prevAf2Debuff: false,
+      dayNumber: 1,
+      seed: 1,
+    });
+    expect(loneCongee.bristolType).not.toBe(4);
+    expect(loneCongee.healthScore).toBeLessThan(75);
+
+    const casualMamak = evaluateDailyStool({
+      consumedFoods: [eat('mamak_roti_canai', null, 'breakfast'), eat('mamak_milo_ais', null, 'lunch')],
+      minigameResult: PERFECT_RUN,
+      prevAf2Debuff: false,
+      dayNumber: 1,
+      seed: 2,
+    });
+    expect(casualMamak.bristolType).not.toBe(4);
+    expect(casualMamak.healthScore).toBeLessThan(75);
+
+    // Blind reveal one-liner never leaks digits, Bristol numbers, or grade/tier terms.
+    const types: BristolType[] = [1, 2, 3, 4, 5, 6, 7];
+    const colors: StoolColorVariant[] = ['brown', 'green', 'yellow', 'pale', 'red', 'dark'];
+    for (const t of types) {
+      for (const c of colors) {
+        const desc = getBlindRevealDescription(t, c, t >= 6, t === 1);
+        expect(desc.en).not.toMatch(/\d/);
+        expect(desc.zh).not.toMatch(/\d/);
+        expect(desc.en.toLowerCase()).not.toMatch(/bristol|poor|suboptimal|good|gold standard|critical|score/);
+        expect(desc.zh).not.toMatch(/布里斯托|偏弱|一般|良好|黄金巅峰|危急|健康分|级/);
+      }
+    }
   });
 
   it('produces deterministic passive effect rolls and valid Bristol metadata', () => {

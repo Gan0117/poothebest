@@ -1,5 +1,5 @@
 import { AlertTriangle, Award, Coins, Droplets, Sparkles, UserCheck } from 'lucide-react';
-import { getBristolInfo, I18N } from '../data/i18n';
+import { getBlindRevealDescription, getBristolInfo, I18N } from '../data/i18n';
 import type {
   Language,
   MinigameResult,
@@ -60,6 +60,13 @@ export function StoolRevealPanel({
 }: StoolRevealPanelProps) {
   const t = I18N[lang];
   const bristol = getBristolInfo(evaluation.bristolType);
+  const blindDesc = getBlindRevealDescription(
+    evaluation.bristolType,
+    evaluation.colorVariant,
+    evaluation.hasSteam,
+    evaluation.hasFlies,
+  );
+  const isAppraised = decision === 'appraised';
   const canAffordAppraise = money >= evaluation.appraisalFee;
   const hasFlushPassive =
     activeEffect?.code === 'flush_bonus_5pct' || activeEffect?.code === 'flush_bonus_8pct';
@@ -83,28 +90,58 @@ export function StoolRevealPanel({
 
   return (
     <div className="stack-sm">
-      {/* Lab Inspection Passport Card */}
+      {/* Lab Inspection Passport Card (Blind until Appraised!) */}
       <div className="bento-card stack-xs">
         <div className="row-between" style={{ alignItems: 'flex-start' }}>
           <div style={{ minWidth: 0 }}>
-            <div className="row-center" style={{ flexWrap: 'wrap', marginBottom: 4 }}>
-              <span className="pill pill--ink tabular">
-                {t.reveal.bristolLabel} #{evaluation.bristolType}
-              </span>
-              <span className="pill">
-                <span
-                  className="color-dot"
-                  style={{ backgroundColor: COLOR_HEX[evaluation.colorVariant] }}
-                />
-                <span>{lang === 'zh' ? bristol.tierZh : bristol.tierEn}</span>
-              </span>
-            </div>
-            <h2 style={{ margin: 0, fontSize: '1.15rem', lineHeight: 1.2 }}>
-              {lang === 'zh' ? evaluation.stoolNameZh : evaluation.stoolNameEn}
-            </h2>
-            <p className="muted" style={{ margin: '3px 0 0', fontSize: '0.78rem', lineHeight: 1.35 }}>
-              {lang === 'zh' ? bristol.descZh : bristol.descEn}
-            </p>
+            {isAppraised ? (
+              <>
+                <div className="row-center" style={{ flexWrap: 'wrap', marginBottom: 4 }}>
+                  <span className="pill pill--ink tabular">
+                    {t.reveal.bristolLabel} #{evaluation.bristolType}
+                  </span>
+                  <span className="pill">
+                    <span
+                      className="color-dot"
+                      style={{ backgroundColor: COLOR_HEX[evaluation.colorVariant] }}
+                    />
+                    <span>{lang === 'zh' ? bristol.tierZh : bristol.tierEn}</span>
+                  </span>
+                </div>
+                <h2 style={{ margin: 0, fontSize: '1.15rem', lineHeight: 1.2 }}>
+                  {lang === 'zh' ? evaluation.stoolNameZh : evaluation.stoolNameEn}
+                </h2>
+                <p className="muted" style={{ margin: '3px 0 0', fontSize: '0.78rem', lineHeight: 1.35 }}>
+                  {lang === 'zh' ? bristol.descZh : bristol.descEn}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="row-center" style={{ flexWrap: 'wrap', marginBottom: 4 }}>
+                  <span className="pill pill--ink">
+                    <span
+                      className="color-dot"
+                      style={{ backgroundColor: COLOR_HEX[evaluation.colorVariant] }}
+                    />
+                    <span>{t.reveal.mysteryTitle}</span>
+                  </span>
+                </div>
+                <p
+                  style={{
+                    margin: '4px 0 0',
+                    fontSize: '0.94rem',
+                    fontWeight: 700,
+                    lineHeight: 1.38,
+                    color: 'var(--ink)',
+                  }}
+                >
+                  “{lang === 'zh' ? blindDesc.zh : blindDesc.en}”
+                </p>
+                <p className="muted" style={{ margin: '4px 0 0', fontSize: '0.74rem', lineHeight: 1.3 }}>
+                  {t.reveal.mysteryHint}
+                </p>
+              </>
+            )}
           </div>
           <span
             className="pill pill--cili tabular"
@@ -198,8 +235,8 @@ export function StoolRevealPanel({
                 <div className="font-display" style={{ fontSize: '0.92rem', fontWeight: 800 }}>
                   {t.reveal.flushBtn}
                 </div>
-                <div className="font-display tabular" style={{ fontSize: '1.15rem', fontWeight: 800 }}>
-                  +RM {evaluation.flushBaseEarnings.toFixed(2)}
+                <div className="font-display tabular" style={{ fontSize: '1.1rem', fontWeight: 800 }}>
+                  {t.reveal.flushMysteryAmount}
                 </div>
                 <div style={{ fontSize: '0.66rem', opacity: 0.9, marginTop: 2, lineHeight: 1.25 }}>
                   {t.reveal.flushHint}
