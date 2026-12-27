@@ -27,6 +27,7 @@ import {
   appraiseBagStool,
   completeDayStool,
   equipRankedStool,
+  extractOAuthErrorFromUrl,
   flushBagStool,
   getActiveRankedStool,
   getBagStools,
@@ -37,6 +38,7 @@ import {
   saveStoolToBag,
   signOut,
   spendMoney,
+  subscribeAuthState,
   upgradeBagCapacity,
 } from './services/gameApi';
 import type {
@@ -74,7 +76,14 @@ export default function App() {
 
   // Auth preview avatar state
   const [authGender, setAuthGender] = useState<Gender>('male');
+  const [authUrlError, setAuthUrlError] = useState<string | null>(null);
   const [avatarConfig] = useState<AvatarConfig>(DEFAULT_AVATAR);
+  const profileRef = useRef<PlayerProfile | null>(null);
+  const authHydratingRef = useRef(false);
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   // Day loop state
   const [isNight, setIsNight] = useState(false);
@@ -163,12 +172,22 @@ export default function App() {
     }
   }, []);
 
-  // Load existing session on mount
+  // Load existing session on mount (handles PKCE OAuth redirect return & errors)
   useEffect(() => {
     let active = true;
+    const oauthErr = extractOAuthErrorFromUrl();
+    if (oauthErr) {
+      setAuthUrlError(oauthErr);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
     (async () => {
       try {
+        const hadCodeParam = new URLSearchParams(window.location.search).has('code');
         const existing = await loadProfile();
+        if (hadCodeParam) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
         if (!active) return;
         if (existing) {
           setProfile(existing);
@@ -209,6 +228,7 @@ export default function App() {
 
   const handleAuthenticated = useCallback(
     (nextProfile: PlayerProfile) => {
+      setAuthUrlError(null);
       setProfile(nextProfile);
       setLang(nextProfile.language);
       setPreviewGender(nextProfile.gender);
@@ -229,6 +249,26 @@ export default function App() {
     },
     [hydrateRanking],
   );
+
+  // Hydrate profile when Supabase Auth transitions to SIGNED_IN (e.g. OAuth callback)
+  useEffect(() => {
+    return subscribeAuthState((session) => {
+      const current = profileRef.current;
+      if (current && current.id === session.user.id && !current.isGuest) return;
+      if (authHydratingRef.current) return;
+      authHydratingRef.current = true;
+      void loadProfile(session.user.id)
+        .then((loaded) => {
+          if (loaded) handleAuthenticated(loaded);
+        })
+        .catch(() => {
+          // Leave current view intact if session hydration fails transiently
+        })
+        .finally(() => {
+          authHydratingRef.current = false;
+        });
+    });
+  }, [handleAuthenticated]);
 
   const handleToggleLang = useCallback(async () => {
     const nextLang: Language = lang === 'en' ? 'zh' : 'en';
@@ -767,6 +807,7 @@ export default function App() {
                 lang={lang}
                 gender={authGender}
                 avatarConfig={avatarConfig}
+                initialError={authUrlError}
                 onLangChange={setLang}
                 onGenderChange={setAuthGender}
                 onAuthenticated={handleAuthenticated}

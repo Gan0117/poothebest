@@ -15,6 +15,7 @@ import type {
 } from '../types/game';
 
 const GUEST_STORAGE_KEY = 'poothebest_guest_state';
+const OAUTH_PREFS_STORAGE_KEY = 'poothebest_pending_oauth_prefs';
 const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   hairStyle: 'short',
   hairColor: '#2B1B12',
@@ -255,6 +256,112 @@ function clearGuestState(): void {
   storage.removeItem(GUEST_STORAGE_KEY);
 }
 
+interface PendingOAuthPrefs {
+  gender: Gender;
+  avatarConfig: AvatarConfig;
+  language: Language;
+}
+
+function getSessionStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePendingOAuthPrefs(prefs: PendingOAuthPrefs): void {
+  const storage = getSessionStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(OAUTH_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota / privacy mode failures
+  }
+}
+
+function consumePendingOAuthPrefs(): Partial<PendingOAuthPrefs> | null {
+  const storage = getSessionStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(OAUTH_PREFS_STORAGE_KEY);
+    if (!raw) return null;
+    storage.removeItem(OAUTH_PREFS_STORAGE_KEY);
+    return JSON.parse(raw) as Partial<PendingOAuthPrefs>;
+  } catch {
+    return null;
+  }
+}
+
+export function getOAuthRedirectUrl(): string {
+  if (typeof window === 'undefined') return '';
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+export function extractOAuthErrorFromUrl(
+  search = typeof window !== 'undefined' ? window.location.search : '',
+  hash = typeof window !== 'undefined' ? window.location.hash : '',
+): string | null {
+  const searchParams = new URLSearchParams(search);
+  const hashClean = hash.startsWith('#') ? hash.slice(1) : hash;
+  const hashParams = new URLSearchParams(hashClean);
+  const raw =
+    searchParams.get('error_description') ||
+    hashParams.get('error_description') ||
+    searchParams.get('error') ||
+    hashParams.get('error');
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw.replace(/\+/g, ' '));
+  } catch {
+    return raw;
+  }
+}
+
+export function extractOAuthDefaults(
+  meta: Record<string, unknown> | undefined,
+  email: string | undefined,
+  pendingPrefs?: Partial<PendingOAuthPrefs> | null,
+): {
+  username: string;
+  gender: Gender;
+  avatarConfig: AvatarConfig;
+  language: Language;
+} {
+  const safeMeta = meta ?? {};
+  const candidateName = [safeMeta.username, safeMeta.full_name, safeMeta.name].find(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0,
+  );
+  const emailFallback = email?.split('@')[0]?.trim();
+  const username = (candidateName?.trim() || emailFallback || 'Player').slice(0, 40);
+
+  const gender: Gender =
+    safeMeta.gender === 'female' || safeMeta.gender === 'male'
+      ? safeMeta.gender
+      : pendingPrefs?.gender === 'female'
+        ? 'female'
+        : 'male';
+
+  const language: Language =
+    safeMeta.language === 'zh' || safeMeta.language === 'en'
+      ? safeMeta.language
+      : pendingPrefs?.language === 'zh'
+        ? 'zh'
+        : 'en';
+
+  const rawAvatar =
+    safeMeta.avatar_config && typeof safeMeta.avatar_config === 'object'
+      ? (safeMeta.avatar_config as Partial<AvatarConfig>)
+      : pendingPrefs?.avatarConfig;
+
+  return {
+    username,
+    gender,
+    avatarConfig: normalizeAvatarConfig(rawAvatar),
+    language,
+  };
+}
+
 function makeLocalId(prefix: string): string {
   const randomPart =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -269,19 +376,12 @@ function metadataToDefaults(session: Session): {
   avatarConfig: AvatarConfig;
   language: Language;
 } {
-  const meta = session.user.user_metadata ?? {};
-  const gender: Gender = meta.gender === 'female' ? 'female' : 'male';
-  const language: Language = meta.language === 'zh' ? 'zh' : 'en';
-  const username =
-    typeof meta.username === 'string' && meta.username.trim().length > 0
-      ? meta.username.trim()
-      : session.user.email?.split('@')[0] || 'Player';
-  return {
-    username,
-    gender,
-    avatarConfig: normalizeAvatarConfig(meta.avatar_config as Partial<AvatarConfig> | undefined),
-    language,
-  };
+  const pendingPrefs = consumePendingOAuthPrefs();
+  return extractOAuthDefaults(
+    session.user.user_metadata as Record<string, unknown> | undefined,
+    session.user.email,
+    pendingPrefs,
+  );
 }
 
 async function ensureRemoteProfile(
@@ -361,6 +461,54 @@ export async function signInWithEmail(email: string, password: string): Promise<
     defaults.language,
     false,
   );
+}
+
+export async function signInWithGoogle(
+  gender: Gender,
+  avatarConfig: AvatarConfig,
+  language: Language,
+): Promise<void> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured. Please use Guest mode.');
+  }
+  savePendingOAuthPrefs({ gender, avatarConfig, language });
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: getOAuthRedirectUrl(),
+      queryParams: {
+        prompt: 'select_account',
+      },
+    },
+  });
+  if (error) {
+    const msg = error.message || 'Google sign-in failed.';
+    if (/provider is not enabled|unsupported provider/i.test(msg)) {
+      throw new Error(
+        'Google provider is not enabled yet. Enable Google OAuth in Supabase Dashboard -> Authentication -> Providers.',
+      );
+    }
+    throw new Error(msg);
+  }
+}
+
+export function subscribeAuthState(
+  onSignedIn: (session: Session) => void,
+  onSignedOut?: () => void,
+): () => void {
+  if (!supabase) return () => {};
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session) {
+      onSignedIn(session);
+    } else if (event === 'SIGNED_OUT') {
+      onSignedOut?.();
+    }
+  });
+  return () => {
+    subscription.unsubscribe();
+  };
 }
 
 export async function signInAsGuest(
@@ -445,6 +593,9 @@ export async function loadProfile(userId?: string): Promise<PlayerProfile | null
   if (supabase && session) {
     const targetId = userId ?? session.user.id;
     const isSelf = targetId === session.user.id;
+    if (isSelf && !session.user.is_anonymous) {
+      clearGuestState();
+    }
     const { data, error } = await supabase
       .from('profiles')
       .select(

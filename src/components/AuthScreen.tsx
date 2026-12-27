@@ -1,8 +1,36 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Sparkles, UserPlus, X } from 'lucide-react';
 import { I18N } from '../data/i18n';
-import { signInAsGuest, signInWithEmail, signUpWithEmail } from '../services/gameApi';
+import {
+  signInAsGuest,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+} from '../services/gameApi';
 import type { AvatarConfig, Gender, Language, PlayerProfile } from '../types/game';
+
+function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.29a7.17 7.17 0 0 1 0-4.58V6.62H1.29a12 12 0 0 0 0 10.76l3.99-3.09Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.09c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
 
 interface AuthScreenProps {
   mode?: 'full' | 'upgrade';
@@ -10,6 +38,7 @@ interface AuthScreenProps {
   gender: Gender;
   avatarConfig: AvatarConfig;
   initialUsername?: string;
+  initialError?: string | null;
   onLangChange: (lang: Language) => void;
   onGenderChange: (gender: Gender) => void;
   onAuthenticated: (profile: PlayerProfile) => void;
@@ -22,6 +51,7 @@ export function AuthScreen({
   gender,
   avatarConfig,
   initialUsername = '',
+  initialError = null,
   onLangChange,
   onGenderChange,
   onAuthenticated,
@@ -33,9 +63,15 @@ export function AuthScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState(initialUsername);
-  const [loading, setLoading] = useState<'auth' | 'guest' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<'auth' | 'google' | 'guest' | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [emailSent, setEmailSent] = useState(false);
+
+  useEffect(() => {
+    if (initialError) {
+      setError(initialError);
+    }
+  }, [initialError]);
 
   // Keep prop active for potential callers in upgrade modal toggle
   void onLangChange;
@@ -67,6 +103,23 @@ export function AuthScreen({
     } catch (err) {
       setError(err instanceof Error ? err.message : t.auth.errorInvalid);
     } finally {
+      setLoading(null);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setEmailSent(false);
+    setLoading('google');
+    try {
+      await signInWithGoogle(gender, avatarConfig, lang);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t.auth.errorInvalid;
+      if (/provider is not enabled|unsupported provider/i.test(msg)) {
+        setError(t.auth.googleNotEnabled);
+      } else {
+        setError(msg);
+      }
       setLoading(null);
     }
   };
@@ -261,36 +314,45 @@ export function AuthScreen({
         </button>
       </form>
 
-      {!isUpgrade && (
-        <>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              color: 'var(--ink-muted)',
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-            }}
-          >
-            <span style={{ flex: 1, height: 1.5, background: 'var(--hairline)' }} />
-            <span>{lang === 'zh' ? '或先试玩' : 'OR'}</span>
-            <span style={{ flex: 1, height: 1.5, background: 'var(--hairline)' }} />
-          </div>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          color: 'var(--ink-muted)',
+          fontSize: '0.7rem',
+          fontWeight: 700,
+          letterSpacing: '0.04em',
+          textTransform: 'uppercase',
+        }}
+      >
+        <span style={{ flex: 1, height: 1.5, background: 'var(--hairline)' }} />
+        <span>{lang === 'zh' ? '或' : 'OR'}</span>
+        <span style={{ flex: 1, height: 1.5, background: 'var(--hairline)' }} />
+      </div>
 
-          <button
-            type="button"
-            className="pop-btn pop-btn--pandan pop-btn--block"
-            disabled={loading !== null}
-            onClick={handleGuest}
-            style={{ minHeight: 42 }}
-          >
-            {loading === 'guest' ? <span className="spinner" /> : <Sparkles size={17} />}
-            <span>{t.auth.guestBtn}</span>
-          </button>
-        </>
+      <button
+        type="button"
+        className="pop-btn pop-btn--surface pop-btn--block"
+        disabled={loading !== null}
+        onClick={handleGoogleSignIn}
+        style={{ minHeight: 42 }}
+      >
+        {loading === 'google' ? <span className="spinner" /> : <GoogleIcon />}
+        <span>{t.auth.googleBtn}</span>
+      </button>
+
+      {!isUpgrade && (
+        <button
+          type="button"
+          className="pop-btn pop-btn--pandan pop-btn--block"
+          disabled={loading !== null}
+          onClick={handleGuest}
+          style={{ minHeight: 42 }}
+        >
+          {loading === 'guest' ? <span className="spinner" /> : <Sparkles size={17} />}
+          <span>{t.auth.guestBtn}</span>
+        </button>
       )}
     </div>
   );

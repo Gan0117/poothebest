@@ -70,6 +70,18 @@ Every push to `main` runs [`.github/workflows/deploy.yml`](.github/workflows/dep
 
 > **Supabase Auth Tip:** In Supabase Dashboard → Authentication → URL Configuration, add `https://gan0117.github.io/poothebest/` to **Site URL / Redirect URLs** so email signup confirmations redirect cleanly back to the live game.
 
+### Google OAuth Setup (One-Time Dashboard Config)
+
+The app supports **Continue with Google** via Supabase Auth (PKCE flow). To activate it for your Supabase project:
+
+1. **Google Cloud Console** → APIs & Services → Credentials → Create **OAuth Client ID** (`Web application`):
+   - **Authorized JavaScript origins:** `http://localhost:5173`, `https://gan0117.github.io`
+   - **Authorized redirect URI:** `https://dtoftkwrygersflthehh.supabase.co/auth/v1/callback`
+2. **Supabase Dashboard** → Authentication → Providers → **Google**:
+   - Toggle **Enable Sign in with Google** ON and paste your **Client ID** and **Client Secret**.
+3. **Supabase Dashboard** → Authentication → URL Configuration → **Redirect URLs**:
+   - Add `http://localhost:5173/**` and `https://gan0117.github.io/poothebest/**`.
+
 ---
 
 ## Project Docs

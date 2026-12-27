@@ -21,6 +21,8 @@ export interface I18nStrings {
     loginBtn: string;
     signupBtn: string;
     guestBtn: string;
+    googleBtn: string;
+    googleNotEnabled: string;
     guestBadge: string;
     upgradeBtn: string;
     signOut: string;
@@ -175,6 +177,8 @@ export const I18N: Record<Language, I18nStrings> = {
       loginBtn: 'Masuk!',
       signupBtn: 'Create Account',
       guestBtn: 'Play as Guest (Try First)',
+      googleBtn: 'Continue with Google',
+      googleNotEnabled: 'Google sign-in is not enabled on Supabase yet. Ask the project admin to add Google OAuth credentials in Supabase Dashboard.',
       guestBadge: 'Guest Mode',
       upgradeBtn: 'Save Progress',
       signOut: 'Log Out',
@@ -344,6 +348,8 @@ export const I18N: Record<Language, I18nStrings> = {
       loginBtn: '进入！',
       signupBtn: '创建账号',
       guestBtn: '游客试玩',
+      googleBtn: '使用 Google 账号继续',
+      googleNotEnabled: 'Supabase 尚未开启 Google 登录，请先在 Supabase 控制台配置 Google OAuth 凭证。',
       guestBadge: '游客模式',
       upgradeBtn: '绑定账号',
       signOut: '退出登录',
