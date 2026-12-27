@@ -182,6 +182,7 @@ export function StageCanvas({
     let elapsed = 0;
     let prevMode: SceneMode = modeRef.current;
     let walkAnimTimer = 0;
+    let revealAnimTimer = 0;
 
     const targetPos = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
@@ -204,8 +205,12 @@ export function StageCanvas({
       if (curMode === 'shop' && prevMode !== 'shop') {
         walkAnimTimer = 0.45;
       }
+      if (curMode === 'reveal' && prevMode !== 'reveal') {
+        revealAnimTimer = 1.6;
+      }
       prevMode = curMode;
       walkAnimTimer = Math.max(0, walkAnimTimer - dt);
+      revealAnimTimer = Math.max(0, revealAnimTimer - dt);
 
       // Update environment visibility & subtle cloud drift.
       env.update(elapsed);
@@ -214,7 +219,10 @@ export function StageCanvas({
       const preset = CAMERA_PRESETS[curMode];
       const aspect = camera.aspect || 1;
       const pull = aspect < 0.78 ? preset.portraitPullback : 1;
-      targetPos.set(preset.pos[0], preset.pos[1], preset.pos[2] * pull);
+      const revealP =
+        curMode === 'reveal' && revealAnimTimer > 0 ? 1 - revealAnimTimer / 1.6 : 1;
+      const revealCamPull = curMode === 'reveal' && revealAnimTimer > 0 ? (1 - revealP) * 0.85 : 0;
+      targetPos.set(preset.pos[0], preset.pos[1], preset.pos[2] * pull + revealCamPull);
       targetLook.set(...preset.look);
 
       camera.position.lerp(targetPos, lerpAlpha);
@@ -270,7 +278,9 @@ export function StageCanvas({
           : curNight
           ? 1.9
           : 0.35;
-      warmAccent.intensity += (targetAccent - warmAccent.intensity) * lerpAlpha;
+      const revealFlare =
+        curMode === 'reveal' && revealAnimTimer > 0 ? (1 - revealP) * 1.4 : 0;
+      warmAccent.intensity += (targetAccent + revealFlare - warmAccent.intensity) * lerpAlpha;
       if (curMode === 'street' || curMode === 'auth' || curMode === 'shop') {
         warmAccent.position.set(0, 2.2, 0.25);
       } else if (curMode === 'toilet') {
@@ -322,6 +332,20 @@ export function StageCanvas({
       if (st) {
         st.group.visible = curMode === 'reveal' || curMode === 'appraise';
         if (st.group.visible) {
+          if (curMode === 'reveal' && revealAnimTimer > 0) {
+            // easeOutBack pop-in + pedestal drop bounce + 360° turntable showcase spin.
+            const c1 = 1.70158;
+            const c3 = c1 + 1;
+            const easeBack = 1 + c3 * Math.pow(revealP - 1, 3) + c1 * Math.pow(revealP - 1, 2);
+            const scaleVal = Math.max(0.08, easeBack);
+            st.group.scale.setScalar(scaleVal);
+            st.group.position.set(0, 0.72 + Math.pow(1 - revealP, 2) * 0.55, 0);
+            st.group.rotation.y = (1 - Math.pow(1 - revealP, 3)) * Math.PI * 2;
+          } else {
+            st.group.scale.setScalar(1);
+            st.group.position.set(0, 0.72, 0);
+            st.group.rotation.y = 0;
+          }
           st.update(elapsed);
         }
       }

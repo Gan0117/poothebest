@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Archive, Award, Coins, Droplets, Sparkles, UserCheck } from 'lucide-react';
 import { getBlindRevealDescription, getBristolInfo, I18N } from '../data/i18n';
 import type {
@@ -9,6 +10,8 @@ import type {
   StoolPassiveEffect,
   StoolRecord,
 } from '../types/game';
+
+const REVEAL_CUTSCENE_MS = 1800;
 
 const COLOR_HEX: Record<StoolColorVariant, string> = {
   brown: '#7A4B2A',
@@ -67,6 +70,22 @@ export function StoolRevealPanel({
   onOpenUpgrade,
 }: StoolRevealPanelProps) {
   const t = I18N[lang];
+  const [introActive, setIntroActive] = useState(decision === 'pending');
+
+  useEffect(() => {
+    if (decision !== 'pending') {
+      setIntroActive(false);
+      return;
+    }
+    setIntroActive(true);
+    const timer = window.setTimeout(() => {
+      setIntroActive(false);
+    }, REVEAL_CUTSCENE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [decision, minigameResult]);
+
   const bagFull = bagCount >= bagCapacity;
   const bristol = getBristolInfo(evaluation.bristolType);
   const blindDesc = getBlindRevealDescription(
@@ -97,8 +116,35 @@ export function StoolRevealPanel({
         ? 'pill--keladi-solid'
         : 'pill--pandan-solid';
 
+  if (introActive && decision === 'pending') {
+    return (
+      <div className="reveal-cutscene" role="status" aria-live="polite">
+        <div className="reveal-cutscene__halo" aria-hidden="true">
+          <span className="reveal-cutscene__emblem">💩✨</span>
+        </div>
+        <span className="pill pill--durian-solid" style={{ fontSize: '0.68rem' }}>
+          {lang === 'zh' ? '新鲜出炉' : 'FRESH CREATION'}
+        </span>
+        <h2 className="reveal-cutscene__title">
+          {lang === 'zh' ? '✨ 今日杰作登场！✨' : "✨ BEHOLD TONIGHT'S CREATION! ✨"}
+        </h2>
+        <p className="reveal-cutscene__desc">
+          “{lang === 'zh' ? blindDesc.zh : blindDesc.en}”
+        </p>
+        <div className="reveal-cutscene__bar" aria-hidden="true">
+          <div className="reveal-cutscene__bar-fill" />
+        </div>
+        <p className="reveal-cutscene__hint">
+          {lang === 'zh'
+            ? '正在摆上展示台，松开手指准备选择…'
+            : 'Setting on the spotlight pedestal — release to choose…'}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="stack-sm">
+    <div className="stack-sm reveal-controls-enter">
       {/* Lab Inspection Passport Card (Blind until Appraised!) */}
       <div className="bento-card stack-xs">
         <div className="row-between" style={{ alignItems: 'flex-start' }}>
