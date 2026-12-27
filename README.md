@@ -90,3 +90,9 @@ The app supports **Continue with Google** via Supabase Auth (PKCE flow). To acti
 - [`agents.md`](agents.md) — PM & subagent operating roster
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — Atomic Conventional Commits & hygiene rules
 - [`supabase/migrations/`](supabase/migrations/) — Ordered Postgres schema, RLS, container, and hardening migrations
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Gan0117.
