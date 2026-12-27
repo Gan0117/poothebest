@@ -1,4 +1,4 @@
-import { AlertTriangle, Award, Coins, Droplets, Sparkles, UserCheck } from 'lucide-react';
+import { AlertTriangle, Archive, Award, Coins, Droplets, Sparkles, UserCheck } from 'lucide-react';
 import { getBlindRevealDescription, getBristolInfo, I18N } from '../data/i18n';
 import type {
   Language,
@@ -28,12 +28,16 @@ interface StoolRevealPanelProps {
   rankBonusPct: number;
   activeEffect: StoolPassiveEffect | null;
   currentRanked: RankingEntry | null;
-  decision: 'pending' | 'flushed' | 'appraised';
+  bagCount: number;
+  bagCapacity: number;
+  decision: 'pending' | 'flushed' | 'appraised' | 'stored';
   savedRecord: StoolRecord | null;
   busy: boolean;
   error: string | null;
   onFlush: () => void;
   onAppraise: () => void;
+  onStoreInBag: () => void;
+  onSaveAppraisedToBag: () => void;
   onEquipRanked: () => void;
   onNextDay: () => void;
   onOpenUpgrade: () => void;
@@ -48,17 +52,22 @@ export function StoolRevealPanel({
   rankBonusPct,
   activeEffect,
   currentRanked,
+  bagCount,
+  bagCapacity,
   decision,
   savedRecord,
   busy,
   error,
   onFlush,
   onAppraise,
+  onStoreInBag,
+  onSaveAppraisedToBag,
   onEquipRanked,
   onNextDay,
   onOpenUpgrade,
 }: StoolRevealPanelProps) {
   const t = I18N[lang];
+  const bagFull = bagCount >= bagCapacity;
   const bristol = getBristolInfo(evaluation.bristolType);
   const blindDesc = getBlindRevealDescription(
     evaluation.bristolType,
@@ -282,6 +291,45 @@ export function StoolRevealPanel({
               <span>{t.reveal.cannotAffordAppraise}</span>
             </div>
           )}
+
+          <button
+            type="button"
+            className="pop-btn pop-btn--surface pop-btn--block tabular"
+            disabled={busy || bagFull}
+            onClick={onStoreInBag}
+          >
+            {busy ? <span className="spinner" /> : <Archive size={16} />}
+            <span>
+              {t.bag.storeBtn} ({bagCount}/{bagCapacity})
+            </span>
+          </button>
+          {bagFull && (
+            <div className="muted" style={{ textAlign: 'center', fontSize: '0.72rem' }}>
+              {t.bag.fullHint}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stored in Container Phase */}
+      {decision === 'stored' && (
+        <div className="bento-card bento-card--keladi stack-sm" style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: '2.2rem', lineHeight: 1 }}>🫙✨</div>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--keladi-dark)' }}>
+              {t.bag.storedTitle}
+            </h3>
+            <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--ink-soft)', lineHeight: 1.4 }}>
+              {t.bag.storedBody}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="pop-btn pop-btn--keladi pop-btn--block"
+            onClick={onNextDay}
+          >
+            {t.reveal.nextDayBtn}
+          </button>
         </div>
       )}
 
@@ -446,6 +494,20 @@ export function StoolRevealPanel({
               {busy ? <span className="spinner" /> : <Award size={17} />}
               <span>
                 {lang === 'zh' ? '放上榜并激活被动' : 'Place on Ranking & Activate'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="pop-btn pop-btn--surface pop-btn--block tabular"
+              disabled={busy || Boolean(savedRecord?.inBag) || bagFull}
+              onClick={onSaveAppraisedToBag}
+            >
+              <Archive size={15} />
+              <span>
+                {savedRecord?.inBag
+                  ? t.bag.savedBadge
+                  : `${t.bag.saveAppraisedBtn} (${bagCount}/${bagCapacity})`}
               </span>
             </button>
 

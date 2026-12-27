@@ -151,6 +151,7 @@ Each shop visit can roll dynamic status modifiers on selected dishes:
 - **Appraised Stool Passive Effects (大便鉴定效果):**
   - Every appraised stool rolls a **Passive Effect** tied to its Bristol quality and dietary traits (e.g., `Stool Health +3 / +5`, `Flush Earnings +5% / +8%`, `Perfect Zone Width +6%`, `Appraisal Fee -15%`, `Gut Shield (Lower AF1 Risk)`, `Fiber Boost +10%`, `Max Fullness +10`).
   - **Activation:** Placing the appraised stool on the Community Ranking activates its passive effect for future days until replaced — creating strategic trade-offs between leaderboard score and buff utility.
+- **Super Mega Container (真空无敌保留罐):** Collectible stool bag starting with **`5`** slots, expandable at **`RM 10.00` per `+1` slot** (up to 50). Players may store unappraised logs directly from the blind reveal (keeping them hidden until appraised or flushed later from inside the jar) or save appraised masterpieces to inspect, swap onto the leaderboard, or discard anytime.
 - **Online Community Ranking (All-Time + Realtime WebSocket):**
   - **Single Active Ranked Stool:** Each player may have **at most 1 stool** active on the online leaderboard at a time. When appraising a new stool, a modal prompts the player to keep the old ranked stool or replace it (recommended when score is higher or effect is preferred).
   - **Realtime Updates:** Powered by **Supabase Realtime (WebSocket)** subscriptions on `public.rankings` with graceful fallback to standard fetch if WebSocket is unavailable.

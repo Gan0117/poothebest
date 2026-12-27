@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
 import { AvatarModal } from './components/AvatarModal';
+import { BagModal } from './components/BagModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { ShopStreetPanel } from './components/ShopStreetPanel';
@@ -13,21 +14,29 @@ import { FREE_PLAIN_CONGEE } from './data/shops';
 import { getPassiveEffectByCode } from './data/stoolEffects';
 import {
   checkAf1Triggered,
+  computeFlushEarnings,
   evaluateDailyStool,
+  getAppraisalFee,
   getEffectiveFullness,
   getMaxFullness,
   hasEatenCongeeToday,
 } from './engine/nutrition';
 import { StageCanvas, type SceneMode } from './scene/StageCanvas';
 import {
+  appraiseBagStool,
   completeDayStool,
   equipRankedStool,
+  flushBagStool,
   getActiveRankedStool,
+  getBagStools,
   getLeaderboardWithRank,
   loadProfile,
+  removeStoolFromBag,
   saveProfile,
+  saveStoolToBag,
   signOut,
   spendMoney,
+  upgradeBagCapacity,
 } from './services/gameApi';
 import type {
   AvatarConfig,
@@ -82,12 +91,18 @@ export default function App() {
   const [hemorrhoidFlash, setHemorrhoidFlash] = useState(false);
   const [minigameResult, setMinigameResult] = useState<MinigameResult | null>(null);
   const [evaluation, setEvaluation] = useState<StoolEvaluation | null>(null);
-  const [revealDecision, setRevealDecision] = useState<'pending' | 'flushed' | 'appraised'>(
-    'pending',
-  );
+  const [revealDecision, setRevealDecision] = useState<
+    'pending' | 'flushed' | 'appraised' | 'stored'
+  >('pending');
   const [savedRecord, setSavedRecord] = useState<StoolRecord | null>(null);
   const [revealBusy, setRevealBusy] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
+
+  // Super Mega Container (bag) state
+  const [bagStools, setBagStools] = useState<StoolRecord[]>([]);
+  const [showBagModal, setShowBagModal] = useState(false);
+  const [bagBusyId, setBagBusyId] = useState<string | null>(null);
+  const [bagUpgrading, setBagUpgrading] = useState(false);
 
   // Modals & avatar preview
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -134,12 +149,14 @@ export default function App() {
 
   const hydrateRanking = useCallback(async (userId: string) => {
     try {
-      const [ranked, lb] = await Promise.all([
+      const [ranked, lb, bag] = await Promise.all([
         getActiveRankedStool(userId),
         getLeaderboardWithRank(50),
+        getBagStools(),
       ]);
       setActiveRankedStool(ranked);
       setRankBonusPct(lb.rankBonusPct);
+      setBagStools(bag);
     } catch {
       // Non-fatal: continue playing if leaderboard lookup fails offline
     }
@@ -179,12 +196,13 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (showLeaderboard) setShowLeaderboard(false);
+      else if (showBagModal) setShowBagModal(false);
       else if (showAvatarModal) setShowAvatarModal(false);
       else if (showUpgradeModal) setShowUpgradeModal(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showLeaderboard, showAvatarModal, showUpgradeModal]);
+  }, [showLeaderboard, showBagModal, showAvatarModal, showUpgradeModal]);
 
   const t = I18N[lang];
 
@@ -268,8 +286,10 @@ export default function App() {
     setProfile(null);
     setActiveRankedStool(null);
     setRankBonusPct(0);
+    setBagStools([]);
     setConsumedFoods([]);
     setActiveShopId(null);
+    setShowBagModal(false);
     setShowAvatarModal(false);
     setShowLeaderboard(false);
     setShowUpgradeModal(false);
@@ -487,6 +507,158 @@ export default function App() {
     }
   }, [savedRecord, evaluation, revealBusy, lang, profile, hydrateRanking, showToast, handleNextDay]);
 
+  const handleStoreInBag = useCallback(async () => {
+    if (!profile || !evaluation || !minigameResult || revealBusy) return;
+    if (bagStools.length >= profile.bagCapacity) {
+      setRevealError(t.bag.fullHint);
+      return;
+    }
+    setRevealBusy(true);
+    setRevealError(null);
+    try {
+      const res = await completeDayStool({
+        dayNumber: profile.currentDay,
+        bristolType: evaluation.bristolType,
+        colorVariant: evaluation.colorVariant,
+        healthScore: evaluation.healthScore,
+        minigameStats: minigameResult,
+        mealsSummary: consumedFoods,
+        af1Triggered: evaluation.af1Triggered,
+        af2Triggered: evaluation.af2Triggered,
+        actionTaken: 'stored',
+        storeInBag: true,
+        flushEarnings: 0,
+        appraisalFee: 0,
+        critiqueEn: evaluation.critiqueEn,
+        critiqueZh: evaluation.critiqueZh,
+        passiveEffectCode: evaluation.passiveEffect.code,
+        passiveEffectValue: evaluation.passiveEffect.value,
+      });
+      setProfile(res.profile);
+      setSavedRecord(res.record);
+      setBagStools((prev) => [res.record, ...prev.filter((r) => r.id !== res.record.id)]);
+      setRevealDecision('stored');
+      showToast(lang === 'zh' ? '已收进真空无敌保留罐！' : 'Sealed in Super Mega Container!');
+    } catch (err) {
+      setRevealError(err instanceof Error ? err.message : t.bag.fullHint);
+    } finally {
+      setRevealBusy(false);
+    }
+  }, [profile, evaluation, minigameResult, consumedFoods, revealBusy, bagStools.length, lang, t.bag.fullHint, showToast]);
+
+  const handleSaveAppraisedToBag = useCallback(async () => {
+    if (!profile || !savedRecord || revealBusy || savedRecord.inBag) return;
+    if (bagStools.length >= profile.bagCapacity) {
+      setRevealError(t.bag.fullHint);
+      return;
+    }
+    setRevealBusy(true);
+    setRevealError(null);
+    try {
+      const updated = await saveStoolToBag(savedRecord.id);
+      setSavedRecord(updated);
+      setBagStools((prev) => [updated, ...prev.filter((r) => r.id !== updated.id)]);
+      showToast(lang === 'zh' ? '已收藏进真空无敌保留罐！' : 'Saved to Super Mega Container!');
+    } catch (err) {
+      setRevealError(err instanceof Error ? err.message : t.bag.fullHint);
+    } finally {
+      setRevealBusy(false);
+    }
+  }, [profile, savedRecord, revealBusy, bagStools.length, lang, t.bag.fullHint, showToast]);
+
+  const handleUpgradeBagCapacity = useCallback(async () => {
+    setBagUpgrading(true);
+    try {
+      const updated = await upgradeBagCapacity();
+      setProfile(updated);
+    } finally {
+      setBagUpgrading(false);
+    }
+  }, []);
+
+  const handleFlushBagStool = useCallback(
+    async (record: StoolRecord) => {
+      setBagBusyId(record.id);
+      try {
+        const earnings = computeFlushEarnings(
+          record.bristolType,
+          record.healthScore,
+          rankBonusPct,
+          activeEffect,
+        );
+        const res = await flushBagStool(record.id, earnings);
+        setProfile(res.profile);
+        setBagStools((prev) => prev.filter((r) => r.id !== record.id));
+        showToast(
+          lang === 'zh'
+            ? `哗啦冲掉！入账 +RM ${res.record.flushEarnings.toFixed(2)}`
+            : `Flushed from jar! +RM ${res.record.flushEarnings.toFixed(2)}`,
+        );
+      } finally {
+        setBagBusyId(null);
+      }
+    },
+    [rankBonusPct, activeEffect, lang, showToast],
+  );
+
+  const handleAppraiseBagStool = useCallback(
+    async (record: StoolRecord) => {
+      setBagBusyId(record.id);
+      try {
+        const fee = getAppraisalFee(activeEffect);
+        const res = await appraiseBagStool(record.id, fee);
+        setProfile(res.profile);
+        setBagStools((prev) => prev.map((r) => (r.id === record.id ? res.record : r)));
+        showToast(
+          lang === 'zh'
+            ? `鉴定完成！评分 ${res.record.healthScore}/100`
+            : `Appraised! Score ${res.record.healthScore}/100`,
+        );
+      } finally {
+        setBagBusyId(null);
+      }
+    },
+    [activeEffect, lang, showToast],
+  );
+
+  const handleEquipBagStool = useCallback(
+    async (record: StoolRecord) => {
+      setBagBusyId(record.id);
+      try {
+        const effect = getPassiveEffectByCode(record.passiveEffectCode);
+        const entry = await equipRankedStool({
+          stoolRecordId: record.id,
+          stoolName:
+            lang === 'zh'
+              ? `第 ${record.dayNumber} 天珍藏`
+              : `Day ${record.dayNumber} Specimen`,
+          passiveEffectLabelEn: effect.labelEn,
+          passiveEffectLabelZh: effect.labelZh,
+        });
+        setActiveRankedStool(entry);
+        if (profile && !profile.isGuest) {
+          void hydrateRanking(profile.id);
+        }
+        showToast(
+          lang === 'zh' ? '已挂上榜并激活被动效果！' : 'Equipped & passive buff activated!',
+        );
+      } finally {
+        setBagBusyId(null);
+      }
+    },
+    [lang, profile, hydrateRanking, showToast],
+  );
+
+  const handleDiscardBagStool = useCallback(async (record: StoolRecord) => {
+    setBagBusyId(record.id);
+    try {
+      await removeStoolFromBag(record.id);
+      setBagStools((prev) => prev.filter((r) => r.id !== record.id));
+    } finally {
+      setBagBusyId(null);
+    }
+  }, []);
+
   // Compute 3D Stage mode
   const stageMode: SceneMode = useMemo(() => {
     if (phase === 'auth') return 'auth';
@@ -552,10 +724,13 @@ export default function App() {
               canToggleDayNight={phase === 'day'}
               fullness={fullness}
               maxFullness={maxFullness}
+              bagCount={bagStools.length}
+              bagCapacity={profile.bagCapacity}
               activeEffect={activeEffect}
               onToggleLang={handleToggleLang}
               onToggleNight={() => setIsNight((prev) => !prev)}
               onOpenAvatar={handleOpenAvatar}
+              onOpenBag={() => setShowBagModal(true)}
               onOpenLeaderboard={() => setShowLeaderboard(true)}
               onSignOut={handleSignOut}
               onOpenUpgrade={handleOpenUpgrade}
@@ -622,12 +797,16 @@ export default function App() {
                 rankBonusPct={rankBonusPct}
                 activeEffect={activeEffect}
                 currentRanked={activeRankedStool}
+                bagCount={bagStools.length}
+                bagCapacity={profile.bagCapacity}
                 decision={revealDecision}
                 savedRecord={savedRecord}
                 busy={revealBusy}
                 error={revealError}
                 onFlush={handleFlush}
                 onAppraise={handleAppraise}
+                onStoreInBag={handleStoreInBag}
+                onSaveAppraisedToBag={handleSaveAppraisedToBag}
                 onEquipRanked={handleEquipRanked}
                 onNextDay={handleNextDay}
                 onOpenUpgrade={handleOpenUpgrade}
@@ -681,6 +860,26 @@ export default function App() {
         {/* Onboarding Modal */}
         {showOnboarding && profile && (
           <OnboardingModal lang={lang} onComplete={handleCompleteOnboarding} />
+        )}
+
+        {/* Super Mega Container (Bag) Modal */}
+        {showBagModal && profile && (
+          <BagModal
+            lang={lang}
+            bagStools={bagStools}
+            bagCapacity={profile.bagCapacity}
+            money={profile.money}
+            appraisalFee={getAppraisalFee(activeEffect)}
+            currentRanked={activeRankedStool}
+            busyId={bagBusyId}
+            upgrading={bagUpgrading}
+            onUpgradeCapacity={handleUpgradeBagCapacity}
+            onFlushStored={handleFlushBagStool}
+            onAppraiseStored={handleAppraiseBagStool}
+            onEquipAppraised={handleEquipBagStool}
+            onDiscard={handleDiscardBagStool}
+            onClose={() => setShowBagModal(false)}
+          />
         )}
 
         {/* Leaderboard Modal */}

@@ -132,6 +132,25 @@ export interface I18nStrings {
     accessories: { none: string; cap: string; glasses: string; tudung: string };
     saveBtn: string;
   };
+  bag: {
+    title: string;
+    subtitle: string;
+    upgradeBtn: string;
+    maxedBadge: string;
+    needMoneyHint: string;
+    fullHint: string;
+    emptyState: string;
+    storeBtn: string;
+    saveAppraisedBtn: string;
+    savedBadge: string;
+    storedTitle: string;
+    storedBody: string;
+    unappraisedBadge: string;
+    appraisedBadge: string;
+    equipBtn: string;
+    onThroneBadge: string;
+    discardBtn: string;
+  };
 }
 
 export const I18N: Record<Language, I18nStrings> = {
@@ -284,6 +303,25 @@ export const I18N: Record<Language, I18nStrings> = {
       accessories: { none: 'None', cap: 'Cap', glasses: 'Glasses', tudung: 'Tudung' },
       saveBtn: 'Save Look',
     },
+    bag: {
+      title: 'Super Mega Container',
+      subtitle: 'Vacuum-sealed museum jar for your finest logs.',
+      upgradeBtn: '+1 Slot • RM 10',
+      maxedBadge: 'MAX 50',
+      needMoneyHint: 'Need RM 10.00 to expand +1 slot.',
+      fullHint: 'Container is full! Expand capacity or flush/discard one.',
+      emptyState: 'Your jar is sparkling empty! Store a log after the toilet minigame.',
+      storeBtn: 'Store in Super Mega Container',
+      saveAppraisedBtn: 'Save to Container',
+      savedBadge: 'Saved in Container ✓',
+      storedTitle: 'Vacuum-Sealed!',
+      storedBody: 'Safely tucked inside your Super Mega Container. Inspect, flush, or appraise it anytime!',
+      unappraisedBadge: 'Unappraised',
+      appraisedBadge: 'Appraised',
+      equipBtn: 'Put on Ranking',
+      onThroneBadge: 'On Throne ✓',
+      discardBtn: 'Discard',
+    },
   },
   zh: {
     appTitle: 'PooTheBest 便界之王',
@@ -433,6 +471,25 @@ export const I18N: Record<Language, I18nStrings> = {
       accessory: '配饰',
       accessories: { none: '无', cap: '鸭舌帽', glasses: '眼镜', tudung: '头巾' },
       saveBtn: '保存造型',
+    },
+    bag: {
+      title: '真空无敌保留罐',
+      subtitle: '锁鲜防味，专门收藏你最得意的人生杰作！',
+      upgradeBtn: '扩容 +1 格 • RM 10',
+      maxedBadge: '已满 50 格',
+      needMoneyHint: '钱包需要 RM 10.00 才能扩充 1 格容量。',
+      fullHint: '保留罐满啦！花 RM 10 扩容，或者先冲掉/丢掉一个。',
+      emptyState: '罐子还空空如也！拉完屎可以随时收进来收藏哦。',
+      storeBtn: '收进真空无敌保留罐',
+      saveAppraisedBtn: '收藏进真空罐',
+      savedBadge: '已收入罐中 ✓',
+      storedTitle: '真空封存成功！',
+      storedBody: '已完美锁进「真空无敌保留罐」！随时打开就能看卖相、冲掉换钱或找鉴定师。',
+      unappraisedBadge: '未鉴定',
+      appraisedBadge: '已鉴定',
+      equipBtn: '挂上排行榜',
+      onThroneBadge: '已在榜上 ✓',
+      discardBtn: '清理丢掉',
     },
   },
 };

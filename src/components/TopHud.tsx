@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Archive,
   LogOut,
   Moon,
   Shirt,
@@ -19,10 +20,13 @@ interface TopHudProps {
   canToggleDayNight: boolean;
   fullness: number;
   maxFullness: number;
+  bagCount: number;
+  bagCapacity: number;
   activeEffect: StoolPassiveEffect | null;
   onToggleLang: () => void;
   onToggleNight: () => void;
   onOpenAvatar: () => void;
+  onOpenBag: () => void;
   onOpenLeaderboard: () => void;
   onSignOut: () => void;
   onOpenUpgrade: () => void;
@@ -35,10 +39,13 @@ export function TopHud({
   canToggleDayNight,
   fullness,
   maxFullness,
+  bagCount,
+  bagCapacity,
   activeEffect,
   onToggleLang,
   onToggleNight,
   onOpenAvatar,
+  onOpenBag,
   onOpenLeaderboard,
   onSignOut,
   onOpenUpgrade,
@@ -91,6 +98,18 @@ export function TopHud({
           title={t.hud.avatar}
         >
           <Shirt size={15} />
+        </button>
+
+        <button
+          type="button"
+          className={`dock-btn ${dockNight}`}
+          style={{ position: 'relative' }}
+          onClick={onOpenBag}
+          aria-label={`${t.bag.title} (${bagCount}/${bagCapacity})`}
+          title={`${t.bag.title} (${bagCount}/${bagCapacity})`}
+        >
+          <Archive size={15} />
+          {bagCount > 0 && <span className="dock-btn__badge tabular">{bagCount}</span>}
         </button>
 
         <button
