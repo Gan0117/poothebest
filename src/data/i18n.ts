@@ -363,7 +363,7 @@ export const I18N: Record<Language, I18nStrings> = {
       currentRankedLabel: 'Current Throne',
       newStoolLabel: 'New Contender',
       sellAppraisedBtn: 'Sell to Appraiser',
-      sellAppraisedHint: 'Not keeping or ranking it? Cash out at -30% of original flush value.',
+      sellAppraisedHint: 'Not keeping or ranking it? Sell it back to the Appraiser for a flat RM 5.00 rebate.',
       soldToast: 'Sold to the Appraiser!',
     },
     cutscene: {
@@ -609,7 +609,7 @@ export const I18N: Record<Language, I18nStrings> = {
       currentRankedLabel: '目前上榜',
       newStoolLabel: '今日新品',
       sellAppraisedBtn: '卖给鉴定师',
-      sellAppraisedHint: '不收藏也不上榜？可按原价 -30% 折价卖给鉴定师换 RM。',
+      sellAppraisedHint: '不收藏也不上榜？可统一以 RM 5.00 卖给鉴定师回血。',
       soldToast: '已卖给鉴定师！',
     },
     cutscene: {

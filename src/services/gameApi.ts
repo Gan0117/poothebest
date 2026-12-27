@@ -1235,7 +1235,6 @@ export async function buyCosmetics(itemIds: string[]): Promise<PlayerProfile> {
 
 export async function sellAppraisedStool(
   stoolRecordId: string,
-  expectedOriginalFlushEarnings: number,
 ): Promise<CompleteDayStoolResult> {
   const session = await getCurrentSession();
   if (supabase && session) {
@@ -1264,24 +1263,7 @@ export async function sellAppraisedStool(
     throw new Error('Cannot sell the currently ranked stool.');
   }
 
-  const activeEffect = guest.activeRanking
-    ? getPassiveEffectByCode(guest.activeRanking.passiveEffectCode)
-    : null;
-  const fallbackStreak =
-    isPoorStool(target.bristolType, target.healthScore) &&
-    target.dayNumber === guest.profile.currentDay - 1
-      ? Math.max(0, guest.profile.poorStoolStreak - 1)
-      : guest.profile.poorStoolStreak;
-  const computedOriginal = computeFlushEarnings(
-    target.bristolType,
-    target.healthScore,
-    0,
-    activeEffect,
-    fallbackStreak,
-  );
-  const originalBase =
-    expectedOriginalFlushEarnings > 0 ? expectedOriginalFlushEarnings : computedOriginal;
-  const sellEarnings = computeSellAppraisedEarnings(originalBase);
+  const sellEarnings = computeSellAppraisedEarnings();
 
   const updatedRecord: StoolRecord = {
     ...target,

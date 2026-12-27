@@ -646,7 +646,7 @@ export function StoolRevealPanel({
             >
               <Coins size={16} />
               <span>
-                {t.reveal.sellAppraisedBtn} • +RM {sellAppraisedAmount.toFixed(2)} (-30%)
+                {t.reveal.sellAppraisedBtn} • +RM {sellAppraisedAmount.toFixed(2)}
               </span>
             </button>
             <div className="muted" style={{ textAlign: 'center', fontSize: '0.68rem', lineHeight: 1.3 }}>

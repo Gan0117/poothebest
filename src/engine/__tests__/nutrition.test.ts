@@ -26,7 +26,7 @@ import {
 import type { BristolType, ConsumedFood, MinigameResult, StoolArchetypeId, StoolColorVariant } from '../../types/game';
 import {
   AF1_MAX_FULLNESS,
-  APPRAISER_BUYBACK_RATIO,
+  APPRAISER_BUYBACK_PRICE_RM,
   BAG_SLOT_COST_RM,
   BASE_APPRAISAL_FEE,
   BASE_MAX_FULLNESS,
@@ -578,12 +578,9 @@ describe('stool status archetypes & appraiser critiques', () => {
     expect(computeFlushEarnings(4, 85, 0, null, 5)).toBe(computeFlushEarnings(4, 85, 0, null, 0));
   });
 
-  it('computes appraiser buyback at -30% (70%) and validates wardrobe catalog helpers', () => {
-    expect(APPRAISER_BUYBACK_RATIO).toBe(0.7);
-    expect(computeSellAppraisedEarnings(20)).toBe(14);
-    expect(computeSellAppraisedEarnings(15.55)).toBe(10.89);
-    expect(computeSellAppraisedEarnings(0)).toBe(0);
-    expect(computeSellAppraisedEarnings(-5)).toBe(0);
+  it('computes appraiser buyback at flat RM 5 and validates wardrobe catalog helpers', () => {
+    expect(APPRAISER_BUYBACK_PRICE_RM).toBe(5);
+    expect(computeSellAppraisedEarnings()).toBe(5);
 
     // 25 unique catalog items (6 tops, 4 bottoms, 8 acc, 4 gear, 3 shoes)
     expect(WARDROBE_CATALOG.length).toBe(25);

@@ -147,7 +147,7 @@ $$;
 revoke all on function public.buy_cosmetics(text[]) from public, anon;
 grant execute on function public.buy_cosmetics(text[]) to authenticated;
 
--- Allow 'sold' action when selling an appraised stool back to the Appraiser (-30% of original flush value).
+-- Allow 'sold' action when selling an appraised stool back to the Appraiser for a flat RM 5.00 rebate.
 alter table public.stool_records
   drop constraint if exists stool_records_action_taken_check;
 
@@ -177,17 +177,7 @@ declare
   v_profile public.profiles;
   v_record public.stool_records;
   v_is_ranked boolean := false;
-  v_base numeric(10,4);
-  v_earnings numeric(10,4);
-  v_total int := 0;
-  v_rank int := null;
-  v_rank_bonus numeric(10,4) := 0;
-  v_passive_code text := null;
-  v_passive_bonus numeric(10,4) := 0;
-  v_is_poor boolean := false;
-  v_streak int := 0;
-  v_penalty_pct numeric(10,4) := 0;
-  v_sell_earnings numeric(10,2);
+  v_sell_earnings constant numeric(10,2) := 5.00;
 begin
   if v_uid is null then
     raise exception 'Authentication required' using errcode = '42501';
@@ -226,80 +216,6 @@ begin
   if v_is_ranked then
     raise exception 'Cannot sell the currently ranked stool' using errcode = '22023';
   end if;
-
-  -- Mirror compute_server_flush_earnings with pre-increment streak when selling tonight's specimen.
-  v_base := case v_record.bristol_type
-    when 1 then 6
-    when 2 then 10
-    when 3 then 17
-    when 4 then 22
-    when 5 then 16
-    when 6 then 8
-    when 7 then 4
-    else 6
-  end;
-
-  v_earnings := v_base * (0.75 + (greatest(0, least(v_record.health_score, 100))::numeric / 100.0) * 0.55);
-
-  select count(*)::int into v_total from public.rankings;
-  if v_total > 0 then
-    select ranked.rank, ranked.passive_effect_code
-      into v_rank, v_passive_code
-    from (
-      select
-        r.user_id,
-        r.passive_effect_code,
-        row_number() over (order by r.health_score desc, r.updated_at asc)::int as rank
-      from public.rankings r
-    ) ranked
-    where ranked.user_id = v_uid;
-
-    if v_rank is not null then
-      if v_rank = 1 or (v_rank::numeric / v_total::numeric) <= 0.10 then
-        v_rank_bonus := 0.15;
-      elsif (v_rank::numeric / v_total::numeric) <= 0.20 then
-        v_rank_bonus := 0.10;
-      elsif (v_rank::numeric / v_total::numeric) <= 0.50 then
-        v_rank_bonus := 0.05;
-      end if;
-    end if;
-  end if;
-
-  if v_rank_bonus > 0 then
-    v_earnings := v_earnings * (1 + v_rank_bonus);
-  end if;
-
-  if v_passive_code = 'flush_bonus_8pct' then
-    v_passive_bonus := 0.08;
-  elsif v_passive_code = 'flush_bonus_5pct' then
-    v_passive_bonus := 0.05;
-  end if;
-
-  if v_passive_bonus > 0 then
-    v_earnings := v_earnings * (1 + v_passive_bonus);
-  end if;
-
-  v_is_poor := (v_record.bristol_type <= 2 or v_record.bristol_type >= 6 or v_record.health_score < 50);
-  if v_is_poor then
-    v_streak := case
-      when v_record.day_number = v_profile.current_day - 1
-        then greatest(0, coalesce(v_profile.poor_stool_streak, 0) - 1)
-      else coalesce(v_profile.poor_stool_streak, 0)
-    end;
-    v_penalty_pct := case
-      when v_streak <= 0 then 0
-      when v_streak = 1 then 20
-      when v_streak = 2 then 35
-      when v_streak = 3 then 50
-      when v_streak = 4 then 65
-      else 75
-    end;
-    if v_penalty_pct > 0 then
-      v_earnings := v_earnings * (1 - v_penalty_pct / 100.0);
-    end if;
-  end if;
-
-  v_sell_earnings := round(round(v_earnings, 2) * 0.70, 2);
 
   update public.stool_records
   set action_taken = 'sold',

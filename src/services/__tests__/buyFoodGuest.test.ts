@@ -211,7 +211,7 @@ describe('buyFood persistence & invariants (guest mode)', () => {
     expect(recovered.profile.poorStoolStreak).toBe(0);
   });
 
-  it('supports purchasing wardrobe cosmetics and selling appraised stools at -30%', async () => {
+  it('supports purchasing wardrobe cosmetics and selling appraised stools at flat RM 5', async () => {
     const { profile } = await signInAsGuest('Fashion Boss', 'male', {
       hairStyle: 'short',
       hairColor: '#2B1B12',
@@ -244,7 +244,7 @@ describe('buyFood persistence & invariants (guest mode)', () => {
     expect(reloaded?.ownedCosmetics).toContain('shoe:sandals');
     expect(reloaded?.ownedCosmetics).toContain('acc:cap');
 
-    // Appraise a stool (fee RM 12 -> RM 0 left), then sell to Appraiser for 70% of RM 20 = RM 14
+    // Appraise a stool (fee RM 12 -> RM 0 left), then sell to Appraiser for flat RM 5.00
     await buyFood('free_plain_congee', null, 'breakfast');
     const appraised = await completeDayStool({
       dayNumber: 1,
@@ -272,13 +272,13 @@ describe('buyFood persistence & invariants (guest mode)', () => {
     });
     expect(appraised.profile.money).toBe(0);
 
-    const sold = await sellAppraisedStool(appraised.record.id, 20);
+    const sold = await sellAppraisedStool(appraised.record.id);
     expect(sold.record.actionTaken).toBe('sold');
-    expect(sold.record.flushEarnings).toBe(14);
-    expect(sold.profile.money).toBe(14);
+    expect(sold.record.flushEarnings).toBe(5);
+    expect(sold.profile.money).toBe(5);
 
     // Cannot double-sell an already sold stool
-    await expect(sellAppraisedStool(appraised.record.id, 20)).rejects.toThrow(/appraised/i);
+    await expect(sellAppraisedStool(appraised.record.id)).rejects.toThrow(/appraised/i);
 
     // Cannot sell a stool saved in container or equipped on ranking
     await buyFood('free_plain_congee', null, 'breakfast');
@@ -300,14 +300,14 @@ describe('buyFood persistence & invariants (guest mode)', () => {
       af2Triggered: false,
       actionTaken: 'appraised',
       flushEarnings: 0,
-      appraisalFee: 12,
+      appraisalFee: 0,
       critiqueEn: '',
       critiqueZh: '',
       passiveEffectCode: 'health_plus_3',
       passiveEffectValue: 3,
     });
     await saveStoolToBag(inBagRec.record.id);
-    await expect(sellAppraisedStool(inBagRec.record.id, 15)).rejects.toThrow(/container/i);
+    await expect(sellAppraisedStool(inBagRec.record.id)).rejects.toThrow(/container/i);
 
     await buyFood('free_plain_congee', null, 'breakfast');
     const rankedRec = await completeDayStool({
@@ -340,6 +340,6 @@ describe('buyFood persistence & invariants (guest mode)', () => {
       passiveEffectLabelEn: '+5 Health',
       passiveEffectLabelZh: '+5 健康',
     });
-    await expect(sellAppraisedStool(rankedRec.record.id, 20)).rejects.toThrow(/ranked/i);
+    await expect(sellAppraisedStool(rankedRec.record.id)).rejects.toThrow(/ranked/i);
   });
 });

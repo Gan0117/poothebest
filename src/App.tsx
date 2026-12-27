@@ -702,11 +702,11 @@ export default function App() {
   }, []);
 
   const handleSellToAppraiser = useCallback(async () => {
-    if (!savedRecord || !evaluation || revealBusy || savedRecord.inBag) return;
+    if (!savedRecord || revealBusy || savedRecord.inBag) return;
     setRevealBusy(true);
     setRevealError(null);
     try {
-      const res = await sellAppraisedStool(savedRecord.id, evaluation.flushBaseEarnings);
+      const res = await sellAppraisedStool(savedRecord.id);
       setProfile(res.profile);
       showToast(
         `${t.reveal.soldToast} +RM ${res.record.flushEarnings.toFixed(2)}`,
@@ -717,7 +717,7 @@ export default function App() {
     } finally {
       setRevealBusy(false);
     }
-  }, [savedRecord, evaluation, revealBusy, t.reveal.soldToast, showToast, handleNextDay]);
+  }, [savedRecord, revealBusy, t.reveal.soldToast, showToast, handleNextDay]);
 
   const handleEquipRanked = useCallback(async () => {
     if (!savedRecord || !evaluation || revealBusy) return;
@@ -1144,7 +1144,7 @@ export default function App() {
                     bagCapacity={profile.bagCapacity}
                     decision={revealDecision}
                     savedRecord={savedRecord}
-                    sellAppraisedAmount={computeSellAppraisedEarnings(evaluation.flushBaseEarnings)}
+                    sellAppraisedAmount={computeSellAppraisedEarnings()}
                     busy={revealBusy}
                     error={revealError}
                     onFlush={handleFlush}
