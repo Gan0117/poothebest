@@ -12,6 +12,8 @@ import type { SceneMode } from './StageCanvas';
 export interface EnvironmentHandle {
   group: THREE.Group;
   streetGroup: THREE.Group;
+  homeFacadeGroup: THREE.Group;
+  shopFacadeGroup: THREE.Group;
   toiletGroup: THREE.Group;
   stageGroup: THREE.Group;
   revealDecorGroup: THREE.Group;
@@ -234,6 +236,16 @@ export function createEnvironment(): EnvironmentHandle {
     streetGroup.add(dash);
   }
 
+  // Shared facade materials reused across home & shop dioramas.
+  const trimMat = createVinylMaterial('#3A2416', 0.56);
+  const windowGlowMat = createEmissiveMaterial('#FFE29E', 0.18, { roughness: 0.2 });
+  const lampBulbMat = createEmissiveMaterial('#FFE6A3', 0.25, { roughness: 0.25 });
+
+  // Shop facade group (shown ONLY when a shop is selected in 'shop' mode).
+  const shopFacadeGroup = new THREE.Group();
+  shopFacadeGroup.name = 'shop_facade_group';
+  streetGroup.add(shopFacadeGroup);
+
   // Shophouse ground wall (jade/mint ceramic kopitiam tiles!).
   const jadeTileTex = makeTileTexture('#8BC9B2', '#649D88', 6);
   jadeTileTex.repeat.set(3, 1.5);
@@ -244,7 +256,7 @@ export function createEnvironment(): EnvironmentHandle {
   groundWall.position.set(0, 1.275, -2.35);
   groundWall.receiveShadow = true;
   groundWall.castShadow = true;
-  streetGroup.add(groundWall);
+  shopFacadeGroup.add(groundWall);
 
   // Shophouse upper facade (warm cream heritage plaster).
   const upperWall = new THREE.Mesh(
@@ -253,7 +265,7 @@ export function createEnvironment(): EnvironmentHandle {
   );
   upperWall.position.set(0, 3.65, -2.35);
   upperWall.castShadow = true;
-  streetGroup.add(upperWall);
+  shopFacadeGroup.add(upperWall);
 
   // Side neighbor shophouse blocks for street depth.
   const sideColors = ['#F2D6B3', '#D4E4DC'];
@@ -267,41 +279,39 @@ export function createEnvironment(): EnvironmentHandle {
   }
 
   // Roof cornice & espresso trim bands.
-  const trimMat = createVinylMaterial('#3A2416', 0.56);
   const cornice = new THREE.Mesh(new THREE.BoxGeometry(5.95, 0.24, 2.48), trimMat);
   cornice.position.set(0, 4.82, -2.32);
-  streetGroup.add(cornice);
+  shopFacadeGroup.add(cornice);
 
   const midBelt = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, 2.38), trimMat);
   midBelt.position.set(0, 2.55, -2.32);
-  streetGroup.add(midBelt);
+  shopFacadeGroup.add(midBelt);
 
   // Ground shop windows & doorway (warm emissive glow in Night Mode!).
-  const windowGlowMat = createEmissiveMaterial('#FFE29E', 0.18, { roughness: 0.2 });
   const leftWin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.28, 0.08), windowGlowMat);
   leftWin.position.set(-1.35, 1.28, -1.24);
-  streetGroup.add(leftWin);
+  shopFacadeGroup.add(leftWin);
 
   const rightWin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.28, 0.08), windowGlowMat);
   rightWin.position.set(1.35, 1.28, -1.24);
-  streetGroup.add(rightWin);
+  shopFacadeGroup.add(rightWin);
 
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.85, 0.09), createVinylMaterial('#7A462B', 0.52));
   door.position.set(0, 0.925, -1.24);
-  streetGroup.add(door);
+  shopFacadeGroup.add(door);
 
   // Upper louvered heritage shutters + glowing panes.
   const shutterMat = createVinylMaterial('#37806A', 0.54);
   for (const wx of [-1.45, 0, 1.45]) {
     const uWin = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.98, 0.08), windowGlowMat);
     uWin.position.set(wx, 3.68, -1.24);
-    streetGroup.add(uWin);
+    shopFacadeGroup.add(uWin);
 
     for (const side of [-1, 1] as const) {
       const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.0, 0.06), shutterMat);
       shutter.position.set(wx + side * 0.52, 3.68, -1.2);
       shutter.rotation.y = side * -0.22;
-      streetGroup.add(shutter);
+      shopFacadeGroup.add(shutter);
     }
   }
 
@@ -317,7 +327,7 @@ export function createEnvironment(): EnvironmentHandle {
   fan.position.set(-0.14, 0, 0.175);
   acUnit.add(fan);
   acUnit.position.set(2.26, 2.95, -1.06);
-  streetGroup.add(acUnit);
+  shopFacadeGroup.add(acUnit);
 
   // Red-and-white striped slanted awning over sidewalk.
   const awningTex = makeAwningTexture();
@@ -328,14 +338,14 @@ export function createEnvironment(): EnvironmentHandle {
   awning.position.set(0, 2.28, -0.54);
   awning.rotation.x = 0.34;
   awning.castShadow = true;
-  streetGroup.add(awning);
+  shopFacadeGroup.add(awning);
 
   const awningValence = new THREE.Mesh(
     new THREE.BoxGeometry(5.8, 0.24, 0.08),
     createVinylMaterial('#FFFFFF', 0.56, { map: awningTex })
   );
   awningValence.position.set(0, 1.92, 0.22);
-  streetGroup.add(awningValence);
+  shopFacadeGroup.add(awningValence);
 
   // Dynamic signboard (CanvasTexture swapped cleanly on activeShopId change!).
   let currentSignTex = makeSignboardTexture('mamak');
@@ -350,26 +360,25 @@ export function createEnvironment(): EnvironmentHandle {
   const signBoard = new THREE.Mesh(new THREE.BoxGeometry(3.45, 1.06, 0.14), signMat);
   signBoard.position.set(0, 2.92, -0.82);
   signBoard.castShadow = true;
-  streetGroup.add(signBoard);
+  shopFacadeGroup.add(signBoard);
 
   // Neon trim tube around signboard (lights up at night!).
   const neonTrimMat = createEmissiveMaterial('#FF66B3', 0.0, { roughness: 0.2 });
   const neonTop = new THREE.Mesh(new THREE.BoxGeometry(3.62, 0.06, 0.06), neonTrimMat);
   neonTop.position.set(0, 3.49, -0.76);
-  streetGroup.add(neonTop);
+  shopFacadeGroup.add(neonTop);
   const neonBot = new THREE.Mesh(new THREE.BoxGeometry(3.62, 0.06, 0.06), neonTrimMat);
   neonBot.position.set(0, 2.35, -0.76);
-  streetGroup.add(neonBot);
+  shopFacadeGroup.add(neonBot);
 
   // Hanging globe lamps under the awning.
-  const lampBulbMat = createEmissiveMaterial('#FFE6A3', 0.25, { roughness: 0.25 });
   for (const lx of [-1.7, 1.7]) {
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6), trimMat);
     cord.position.set(lx, 1.98, 0.0);
-    streetGroup.add(cord);
+    shopFacadeGroup.add(cord);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), lampBulbMat);
     bulb.position.set(lx, 1.82, 0.0);
-    streetGroup.add(bulb);
+    shopFacadeGroup.add(bulb);
   }
 
   // Foldable round kopitiam table + iconic red plastic stools.
@@ -391,7 +400,7 @@ export function createEnvironment(): EnvironmentHandle {
   tableShadow.position.y = 0.008;
   tableGroup.add(tableShadow);
   tableGroup.position.set(1.38, 0, 0.92);
-  streetGroup.add(tableGroup);
+  shopFacadeGroup.add(tableGroup);
 
   const stoolPositions: Array<[number, number, number]> = [
     [0.72, 0, 1.15],
@@ -402,13 +411,177 @@ export function createEnvironment(): EnvironmentHandle {
     const s = createRedPlasticStool();
     s.position.set(sx, sy, sz);
     s.rotation.y = sx * 0.8;
-    streetGroup.add(s);
+    shopFacadeGroup.add(s);
   }
 
   // Potted tropical palm on left corner of shophouse.
   const palm = createPottedPalm();
   palm.position.set(-2.15, 0, 0.45);
-  streetGroup.add(palm);
+  shopFacadeGroup.add(palm);
+
+  // Cozy 2020s Malaysian Terrace Home facade (shown on 'auth' and 'street' before picking a shop!).
+  const homeFacadeGroup = new THREE.Group();
+  homeFacadeGroup.name = 'home_facade_group';
+  streetGroup.add(homeFacadeGroup);
+
+  const homeWallMat = createVinylMaterial('#F5EFE6', 0.68);
+  const homeTrimMat = createVinylMaterial('#355C7D', 0.56);
+  const roofMat = createVinylMaterial('#C85A3A', 0.6);
+
+  // Main terrace house body.
+  const homeBody = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.3, 2.35), homeWallMat);
+  homeBody.position.set(0, 1.65, -2.35);
+  homeBody.receiveShadow = true;
+  homeBody.castShadow = true;
+  homeFacadeGroup.add(homeBody);
+
+  // Slate-teal modern accent band & upper parapet trim.
+  const homeBaseBand = new THREE.Mesh(new THREE.BoxGeometry(5.68, 0.34, 2.42), homeTrimMat);
+  homeBaseBand.position.set(0, 0.17, -2.35);
+  homeFacadeGroup.add(homeBaseBand);
+
+  const homeMidTrim = new THREE.Mesh(new THREE.BoxGeometry(5.76, 0.12, 2.46), homeTrimMat);
+  homeMidTrim.position.set(0, 2.65, -2.35);
+  homeFacadeGroup.add(homeMidTrim);
+
+  // Pitched terracotta tiled roof planes + ridge cap.
+  const roofFront = new THREE.Mesh(new THREE.BoxGeometry(6.15, 0.18, 2.1), roofMat);
+  roofFront.position.set(0, 3.68, -1.55);
+  roofFront.rotation.x = 0.46;
+  roofFront.castShadow = true;
+  homeFacadeGroup.add(roofFront);
+
+  const roofBack = new THREE.Mesh(new THREE.BoxGeometry(6.15, 0.18, 2.1), roofMat);
+  roofBack.position.set(0, 3.68, -3.15);
+  roofBack.rotation.x = -0.46;
+  homeFacadeGroup.add(roofBack);
+
+  const roofRidge = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 0.28), createVinylMaterial('#A8452A', 0.56));
+  roofRidge.position.set(0, 4.14, -2.35);
+  homeFacadeGroup.add(roofRidge);
+
+  // Covered porch overhang + two clean modern pillars.
+  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.35), homeTrimMat);
+  porchRoof.position.set(0, 2.24, -0.58);
+  porchRoof.castShadow = true;
+  homeFacadeGroup.add(porchRoof);
+
+  for (const px of [-1.85, 1.85]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.24, 0.18), homeWallMat);
+    pillar.position.set(px, 1.12, -0.05);
+    pillar.castShadow = true;
+    homeFacadeGroup.add(pillar);
+  }
+
+  // Warm wooden front door + brass knob + small house number plaque (NO. 28).
+  const frontDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.96, 1.86, 0.1),
+    createVinylMaterial('#8B5A3C', 0.48)
+  );
+  frontDoor.position.set(-0.65, 0.93, -1.16);
+  homeFacadeGroup.add(frontDoor);
+
+  const knobMat = createGlossyMaterial('#E6B73E', 0.22, { metalness: 0.85 });
+  const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), knobMat);
+  doorKnob.position.set(-0.32, 0.92, -1.08);
+  homeFacadeGroup.add(doorKnob);
+
+  const plaqueCanvas = document.createElement('canvas');
+  plaqueCanvas.width = 160;
+  plaqueCanvas.height = 64;
+  const pCtx = plaqueCanvas.getContext('2d');
+  if (pCtx) {
+    pCtx.fillStyle = '#181C2E';
+    pCtx.fillRect(0, 0, 160, 64);
+    pCtx.strokeStyle = '#FFB800';
+    pCtx.lineWidth = 6;
+    pCtx.strokeRect(4, 4, 152, 56);
+    pCtx.fillStyle = '#FFFDF7';
+    pCtx.font = 'bold 30px sans-serif';
+    pCtx.textAlign = 'center';
+    pCtx.textBaseline = 'middle';
+    pCtx.fillText('NO. 28', 80, 34);
+  }
+  const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
+  plaqueTex.colorSpace = THREE.SRGBColorSpace;
+  const plaque = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.24, 0.04),
+    createVinylMaterial('#FFFFFF', 0.35, { map: plaqueTex })
+  );
+  plaque.position.set(-1.52, 1.56, -1.14);
+  homeFacadeGroup.add(plaque);
+
+  // Cozy bay window with mullions (glows warmly in Night Mode!).
+  const homeWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.18, 0.12), homeTrimMat);
+  homeWinFrame.position.set(1.05, 1.28, -1.17);
+  homeFacadeGroup.add(homeWinFrame);
+
+  const homeWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.98, 0.14), windowGlowMat);
+  homeWinGlass.position.set(1.05, 1.28, -1.16);
+  homeFacadeGroup.add(homeWinGlass);
+
+  const winMullionV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.16), homeTrimMat);
+  winMullionV.position.set(1.05, 1.28, -1.14);
+  homeFacadeGroup.add(winMullionV);
+
+  const winMullionH = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.16), homeTrimMat);
+  winMullionH.position.set(1.05, 1.28, -1.14);
+  homeFacadeGroup.add(winMullionH);
+
+  // Porch warm lamp bulb.
+  const porchCord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.24, 6), homeTrimMat);
+  porchCord.position.set(-0.65, 2.08, -0.35);
+  homeFacadeGroup.add(porchCord);
+  const porchBulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), lampBulbMat);
+  porchBulb.position.set(-0.65, 1.94, -0.35);
+  homeFacadeGroup.add(porchBulb);
+
+  // Cute front mailbox on stand.
+  const mailPost = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.95, 8), homeTrimMat);
+  mailPost.position.set(2.05, 0.475, 0.68);
+  homeFacadeGroup.add(mailPost);
+  const mailBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.26, 0.42),
+    createVinylMaterial('#FF5A36', 0.42)
+  );
+  mailBox.position.set(2.05, 0.98, 0.68);
+  mailBox.castShadow = true;
+  homeFacadeGroup.add(mailBox);
+
+  // Low garden planter wall + bushes + pink bougainvillea blooms.
+  const planterWall = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.42, 0.56), createVinylMaterial('#E3DBD0', 0.72));
+  planterWall.position.set(1.05, 0.21, 0.25);
+  planterWall.castShadow = true;
+  planterWall.receiveShadow = true;
+  homeFacadeGroup.add(planterWall);
+
+  const bushMat = createVinylMaterial('#45A168', 0.68);
+  const flowerMat = createVinylMaterial('#F25C8A', 0.55);
+  for (const [bx, by, bz, br] of [
+    [0.45, 0.54, 0.25, 0.28],
+    [0.95, 0.58, 0.22, 0.33],
+    [1.48, 0.53, 0.26, 0.27],
+  ] as const) {
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(br, 12, 10), bushMat);
+    bush.position.set(bx, by, bz);
+    bush.castShadow = true;
+    homeFacadeGroup.add(bush);
+  }
+  for (const [fx, fy, fz] of [
+    [0.36, 0.72, 0.42],
+    [0.88, 0.82, 0.41],
+    [1.12, 0.76, 0.44],
+    [1.56, 0.68, 0.42],
+  ] as const) {
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), flowerMat);
+    bloom.position.set(fx, fy, fz);
+    homeFacadeGroup.add(bloom);
+  }
+
+  // Potted home palm on left porch edge.
+  const homePalm = createPottedPalm();
+  homePalm.position.set(-2.22, 0, 0.42);
+  homeFacadeGroup.add(homePalm);
 
   // Background rolling cheerful green hills.
   const hillMat1 = createVinylMaterial('#7BC06E', 0.85);
@@ -705,6 +878,8 @@ export function createEnvironment(): EnvironmentHandle {
   return {
     group,
     streetGroup,
+    homeFacadeGroup,
+    shopFacadeGroup,
     toiletGroup,
     stageGroup,
     revealDecorGroup,
@@ -712,8 +887,10 @@ export function createEnvironment(): EnvironmentHandle {
     skyColorDay,
     skyColorNight,
     setMode(mode: SceneMode) {
-      const isStreet = mode === 'auth' || mode === 'street' || mode === 'shop';
-      streetGroup.visible = isStreet;
+      const isOutdoor = mode === 'auth' || mode === 'street' || mode === 'shop';
+      streetGroup.visible = isOutdoor;
+      homeFacadeGroup.visible = mode === 'auth' || mode === 'street';
+      shopFacadeGroup.visible = mode === 'shop';
       toiletGroup.visible = mode === 'toilet';
       stageGroup.visible = mode === 'reveal' || mode === 'appraise';
       revealDecorGroup.visible = mode === 'reveal';
@@ -740,6 +917,7 @@ export function createEnvironment(): EnvironmentHandle {
       }
     },
     setShop(shopId: ShopId | null | undefined) {
+      if (!shopId) return;
       const nextTex = makeSignboardTexture(shopId);
       signMat.map = nextTex;
       signMat.emissiveMap = nextTex;

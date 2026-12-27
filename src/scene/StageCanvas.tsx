@@ -180,6 +180,8 @@ export function StageCanvas({
     let rafId = 0;
     let lastTime = performance.now();
     let elapsed = 0;
+    let prevMode: SceneMode = modeRef.current;
+    let walkAnimTimer = 0;
 
     const targetPos = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
@@ -197,6 +199,13 @@ export function StageCanvas({
       const curMode = modeRef.current;
       const curNight = nightRef.current;
       const lerpAlpha = 1 - Math.exp(-5.5 * dt);
+
+      // Playful walk-in arrival hop when heading from Home ('street') into a chosen shop.
+      if (curMode === 'shop' && prevMode !== 'shop') {
+        walkAnimTimer = 0.45;
+      }
+      prevMode = curMode;
+      walkAnimTimer = Math.max(0, walkAnimTimer - dt);
 
       // Update environment visibility & subtle cloud drift.
       env.update(elapsed);
@@ -281,8 +290,11 @@ export function StageCanvas({
             av.group.position.set(0, 0.24, -0.18);
             av.group.rotation.y = 0.12;
           } else if (curMode === 'shop') {
-            av.group.position.set(-0.55, 0, 0.95);
-            av.group.rotation.y = 0.34;
+            const walkProgress = walkAnimTimer > 0 ? 1 - walkAnimTimer / 0.45 : 1;
+            const slideX = -2.2 + 1.65 * (1 - Math.pow(1 - walkProgress, 3));
+            const hopY = walkAnimTimer > 0 ? Math.abs(Math.sin(walkProgress * Math.PI * 3)) * 0.14 : 0;
+            av.group.position.set(slideX, hopY, 0.95);
+            av.group.rotation.y = walkAnimTimer > 0 ? 0.9 : 0.34;
           } else if (curMode === 'auth') {
             av.group.position.set(-0.35, 0, 1.35);
             av.group.rotation.y = 0.22;
