@@ -1,8 +1,697 @@
-export function App() {
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { AuthScreen } from './components/AuthScreen';
+import { AvatarModal } from './components/AvatarModal';
+import { LeaderboardModal } from './components/LeaderboardModal';
+import { OnboardingModal } from './components/OnboardingModal';
+import { ShopStreetPanel } from './components/ShopStreetPanel';
+import { StoolRevealPanel } from './components/StoolRevealPanel';
+import { ToiletMinigame } from './components/ToiletMinigame';
+import { TopHud } from './components/TopHud';
+import { I18N } from './data/i18n';
+import { getPassiveEffectByCode } from './data/stoolEffects';
+import {
+  checkAf1Triggered,
+  evaluateDailyStool,
+  getEffectiveFullness,
+  getMaxFullness,
+} from './engine/nutrition';
+import { StageCanvas, type SceneMode } from './scene/StageCanvas';
+import {
+  completeDayStool,
+  equipRankedStool,
+  getActiveRankedStool,
+  getLeaderboardWithRank,
+  loadProfile,
+  saveProfile,
+  signOut,
+  spendMoney,
+} from './services/gameApi';
+import type {
+  AvatarConfig,
+  ConsumedFood,
+  FoodItem,
+  FoodStatusId,
+  Gender,
+  Language,
+  MealSlot,
+  MinigameResult,
+  PlayerProfile,
+  RankingEntry,
+  ShopId,
+  StoolEvaluation,
+  StoolPassiveEffect,
+  StoolRecord,
+} from './types/game';
+
+type GamePhase = 'auth' | 'day' | 'af1_alert' | 'toilet' | 'reveal';
+
+const DEFAULT_AVATAR: AvatarConfig = {
+  hairStyle: 'short',
+  hairColor: '#2B1B12',
+  topColor: '#38B75D',
+  bottomColor: '#3A4F7A',
+  accessory: 'none',
+};
+
+export default function App() {
+  const [booting, setBooting] = useState(true);
+  const [phase, setPhase] = useState<GamePhase>('auth');
+  const [lang, setLang] = useState<Language>('en');
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+
+  // Auth preview avatar state
+  const [authGender, setAuthGender] = useState<Gender>('male');
+  const [avatarConfig] = useState<AvatarConfig>(DEFAULT_AVATAR);
+
+  // Day loop state
+  const [isNight, setIsNight] = useState(false);
+  const [mealSlot, setMealSlot] = useState<MealSlot>('breakfast');
+  const [activeShopId, setActiveShopId] = useState<ShopId | null>(null);
+  const [consumedFoods, setConsumedFoods] = useState<ConsumedFood[]>([]);
+  const [buyingFood, setBuyingFood] = useState(false);
+
+  // Ranked / passive buff state
+  const [activeRankedStool, setActiveRankedStool] = useState<RankingEntry | null>(null);
+  const [rankBonusPct, setRankBonusPct] = useState(0);
+
+  // Minigame telemetry & reveal state
+  const [strainIntensity, setStrainIntensity] = useState(0);
+  const [hemorrhoidFlash, setHemorrhoidFlash] = useState(false);
+  const [minigameResult, setMinigameResult] = useState<MinigameResult | null>(null);
+  const [evaluation, setEvaluation] = useState<StoolEvaluation | null>(null);
+  const [revealDecision, setRevealDecision] = useState<'pending' | 'flushed' | 'appraised'>(
+    'pending',
+  );
+  const [savedRecord, setSavedRecord] = useState<StoolRecord | null>(null);
+  const [revealBusy, setRevealBusy] = useState(false);
+  const [revealError, setRevealError] = useState<string | null>(null);
+
+  // Modals & avatar preview
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [upgradeGender, setUpgradeGender] = useState<Gender>('male');
+  const [previewGender, setPreviewGender] = useState<Gender>('male');
+  const [previewAvatar, setPreviewAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
+
+  // Toast feedback
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeEffect: StoolPassiveEffect | null = useMemo(() => {
+    if (!activeRankedStool) return null;
+    return getPassiveEffectByCode(activeRankedStool.passiveEffectCode);
+  }, [activeRankedStool]);
+
+  const fullness = useMemo(() => getEffectiveFullness(consumedFoods), [consumedFoods]);
+  const maxFullness = useMemo(
+    () => getMaxFullness(Boolean(profile?.debuffAf1MaxFullness), activeEffect),
+    [profile?.debuffAf1MaxFullness, activeEffect],
+  );
+
+  const hydrateRanking = useCallback(async (userId: string) => {
+    try {
+      const [ranked, lb] = await Promise.all([
+        getActiveRankedStool(userId),
+        getLeaderboardWithRank(50),
+      ]);
+      setActiveRankedStool(ranked);
+      setRankBonusPct(lb.rankBonusPct);
+    } catch {
+      // Non-fatal: continue playing if leaderboard lookup fails offline
+    }
+  }, []);
+
+  // Load existing session on mount
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const existing = await loadProfile();
+        if (!active) return;
+        if (existing) {
+          setProfile(existing);
+          setLang(existing.language);
+          setPreviewGender(existing.gender);
+          setPreviewAvatar(existing.avatarConfig);
+          setShowOnboarding(!existing.onboardingCompleted);
+          setPhase('day');
+          void hydrateRanking(existing.id);
+        } else {
+          setPhase('auth');
+        }
+      } catch {
+        if (active) setPhase('auth');
+      } finally {
+        if (active) setBooting(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [hydrateRanking]);
+
+  // Escape closes active overlay modals
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showLeaderboard) setShowLeaderboard(false);
+      else if (showAvatarModal) setShowAvatarModal(false);
+      else if (showUpgradeModal) setShowUpgradeModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showLeaderboard, showAvatarModal, showUpgradeModal]);
+
+  const t = I18N[lang];
+
+  const handleAuthenticated = useCallback(
+    (nextProfile: PlayerProfile) => {
+      setProfile(nextProfile);
+      setLang(nextProfile.language);
+      setPreviewGender(nextProfile.gender);
+      setPreviewAvatar(nextProfile.avatarConfig);
+      setShowUpgradeModal(false);
+      setShowOnboarding(!nextProfile.onboardingCompleted);
+      setActiveShopId(null);
+      setConsumedFoods([]);
+      setMealSlot('breakfast');
+      setIsNight(false);
+      setMinigameResult(null);
+      setEvaluation(null);
+      setSavedRecord(null);
+      setRevealDecision('pending');
+      setRevealError(null);
+      setPhase('day');
+      void hydrateRanking(nextProfile.id);
+    },
+    [hydrateRanking],
+  );
+
+  const handleToggleLang = useCallback(async () => {
+    const nextLang: Language = lang === 'en' ? 'zh' : 'en';
+    setLang(nextLang);
+    if (profile) {
+      try {
+        const updated = await saveProfile({ language: nextLang });
+        setProfile(updated);
+      } catch {
+        // Keep local language toggle responsive even if offline
+      }
+    }
+  }, [lang, profile]);
+
+  const handleCompleteOnboarding = useCallback(async () => {
+    setShowOnboarding(false);
+    if (!profile) return;
+    try {
+      const updated = await saveProfile({ onboardingCompleted: true });
+      setProfile(updated);
+    } catch {
+      setProfile((prev) => (prev ? { ...prev, onboardingCompleted: true } : prev));
+    }
+  }, [profile]);
+
+  const handleOpenUpgrade = useCallback(() => {
+    if (profile) setUpgradeGender(profile.gender);
+    setShowUpgradeModal(true);
+  }, [profile]);
+
+  const handleOpenAvatar = useCallback(() => {
+    if (!profile) return;
+    setPreviewGender(profile.gender);
+    setPreviewAvatar(profile.avatarConfig);
+    setShowAvatarModal(true);
+  }, [profile]);
+
+  const handleSaveAvatar = useCallback(async (nextGender: Gender, nextConfig: AvatarConfig) => {
+    const updated = await saveProfile({ gender: nextGender, avatarConfig: nextConfig });
+    setProfile(updated);
+    setPreviewGender(updated.gender);
+    setPreviewAvatar(updated.avatarConfig);
+    setShowAvatarModal(false);
+    showToast(lang === 'zh' ? '造型已保存！' : 'Fresh look saved!');
+  }, [lang, showToast]);
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await signOut();
+    } catch {
+      // ignore error and clear local view
+    }
+    setProfile(null);
+    setActiveRankedStool(null);
+    setRankBonusPct(0);
+    setConsumedFoods([]);
+    setActiveShopId(null);
+    setShowAvatarModal(false);
+    setShowLeaderboard(false);
+    setShowUpgradeModal(false);
+    setShowOnboarding(false);
+    setIsNight(false);
+    setPhase('auth');
+  }, []);
+
+  const handleBuyFood = useCallback(
+    async (food: FoodItem, statusId: FoodStatusId | null, pricePaid: number) => {
+      if (!profile || buyingFood) return;
+      if (fullness >= maxFullness) {
+        showToast(t.shops.fullHint);
+        return;
+      }
+      if (profile.money < pricePaid) {
+        showToast(t.shops.brokeHint);
+        return;
+      }
+
+      setBuyingFood(true);
+      try {
+        let nextMoney = profile.money;
+        if (pricePaid > 0) {
+          nextMoney = await spendMoney(pricePaid);
+        }
+        setProfile((prev) => (prev ? { ...prev, money: nextMoney } : prev));
+
+        const entry: ConsumedFood = {
+          foodId: food.id,
+          shopId: food.shopId,
+          statusId,
+          pricePaid,
+          mealSlot,
+        };
+        const nextFoods = [...consumedFoods, entry];
+        setConsumedFoods(nextFoods);
+
+        if (checkAf1Triggered(nextFoods, activeEffect)) {
+          setActiveShopId(null);
+          setPhase('af1_alert');
+          return;
+        }
+
+        showToast(`${t.shops.tapauDone} (${lang === 'zh' ? food.nameZh : food.nameEn})`);
+        if (mealSlot === 'breakfast') setMealSlot('lunch');
+        else if (mealSlot === 'lunch') setMealSlot('dinner');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : t.shops.brokeHint);
+      } finally {
+        setBuyingFood(false);
+      }
+    },
+    [
+      profile,
+      buyingFood,
+      fullness,
+      maxFullness,
+      mealSlot,
+      consumedFoods,
+      activeEffect,
+      lang,
+      t.shops.fullHint,
+      t.shops.brokeHint,
+      t.shops.tapauDone,
+      showToast,
+    ],
+  );
+
+  const handleGoToilet = useCallback(() => {
+    setActiveShopId(null);
+    setIsNight(true);
+    setStrainIntensity(0);
+    setHemorrhoidFlash(false);
+    setPhase('toilet');
+  }, []);
+
+  const handleTelemetry = useCallback((strain: number, flash: boolean) => {
+    setStrainIntensity(strain);
+    setHemorrhoidFlash(flash);
+  }, []);
+
+  const handleToiletComplete = useCallback(
+    (result: MinigameResult) => {
+      if (!profile) return;
+      const evalRes = evaluateDailyStool({
+        consumedFoods,
+        minigameResult: result,
+        prevAf2Debuff: profile.debuffAf2Constipation,
+        activeEffect,
+        rankBonusPct,
+        dayNumber: profile.currentDay,
+      });
+      setMinigameResult(result);
+      setEvaluation(evalRes);
+      setRevealDecision('pending');
+      setSavedRecord(null);
+      setRevealError(null);
+      setStrainIntensity(0);
+      setHemorrhoidFlash(false);
+      setPhase('reveal');
+    },
+    [profile, consumedFoods, activeEffect, rankBonusPct],
+  );
+
+  const handleFlush = useCallback(async () => {
+    if (!profile || !evaluation || !minigameResult || revealBusy) return;
+    setRevealBusy(true);
+    setRevealError(null);
+    try {
+      const res = await completeDayStool({
+        dayNumber: profile.currentDay,
+        bristolType: evaluation.bristolType,
+        colorVariant: evaluation.colorVariant,
+        healthScore: evaluation.healthScore,
+        minigameStats: minigameResult,
+        mealsSummary: consumedFoods,
+        af1Triggered: evaluation.af1Triggered,
+        af2Triggered: evaluation.af2Triggered,
+        actionTaken: 'flushed',
+        flushEarnings: evaluation.flushBaseEarnings,
+        appraisalFee: 0,
+        critiqueEn: evaluation.critiqueEn,
+        critiqueZh: evaluation.critiqueZh,
+        passiveEffectCode: evaluation.passiveEffect.code,
+        passiveEffectValue: evaluation.passiveEffect.value,
+      });
+      setProfile(res.profile);
+      setSavedRecord(res.record);
+      setRevealDecision('flushed');
+    } catch (err) {
+      setRevealError(err instanceof Error ? err.message : 'Failed to flush stool.');
+    } finally {
+      setRevealBusy(false);
+    }
+  }, [profile, evaluation, minigameResult, consumedFoods, revealBusy]);
+
+  const handleAppraise = useCallback(async () => {
+    if (!profile || !evaluation || !minigameResult || revealBusy) return;
+    if (profile.money < evaluation.appraisalFee) {
+      setRevealError(t.reveal.cannotAffordAppraise);
+      return;
+    }
+    setRevealBusy(true);
+    setRevealError(null);
+    try {
+      const res = await completeDayStool({
+        dayNumber: profile.currentDay,
+        bristolType: evaluation.bristolType,
+        colorVariant: evaluation.colorVariant,
+        healthScore: evaluation.healthScore,
+        minigameStats: minigameResult,
+        mealsSummary: consumedFoods,
+        af1Triggered: evaluation.af1Triggered,
+        af2Triggered: evaluation.af2Triggered,
+        actionTaken: 'appraised',
+        flushEarnings: 0,
+        appraisalFee: evaluation.appraisalFee,
+        critiqueEn: evaluation.critiqueEn,
+        critiqueZh: evaluation.critiqueZh,
+        passiveEffectCode: evaluation.passiveEffect.code,
+        passiveEffectValue: evaluation.passiveEffect.value,
+      });
+      setProfile(res.profile);
+      setSavedRecord(res.record);
+      setRevealDecision('appraised');
+    } catch (err) {
+      setRevealError(err instanceof Error ? err.message : 'Failed to appraise stool.');
+    } finally {
+      setRevealBusy(false);
+    }
+  }, [profile, evaluation, minigameResult, consumedFoods, revealBusy, t.reveal.cannotAffordAppraise]);
+
+  const handleNextDay = useCallback(() => {
+    setConsumedFoods([]);
+    setActiveShopId(null);
+    setMealSlot('breakfast');
+    setIsNight(false);
+    setMinigameResult(null);
+    setEvaluation(null);
+    setSavedRecord(null);
+    setRevealDecision('pending');
+    setRevealError(null);
+    setPhase('day');
+  }, []);
+
+  const handleEquipRanked = useCallback(async () => {
+    if (!savedRecord || !evaluation || revealBusy) return;
+    setRevealBusy(true);
+    setRevealError(null);
+    try {
+      const entry = await equipRankedStool({
+        stoolRecordId: savedRecord.id,
+        stoolName: lang === 'zh' ? evaluation.stoolNameZh : evaluation.stoolNameEn,
+        passiveEffectLabelEn: evaluation.passiveEffect.labelEn,
+        passiveEffectLabelZh: evaluation.passiveEffect.labelZh,
+      });
+      setActiveRankedStool(entry);
+      if (profile && !profile.isGuest) {
+        void hydrateRanking(profile.id);
+      }
+      showToast(
+        lang === 'zh' ? '已上榜并激活被动效果！' : 'Throne claimed & passive buff activated!',
+      );
+      handleNextDay();
+    } catch (err) {
+      setRevealError(err instanceof Error ? err.message : 'Could not place on ranking.');
+    } finally {
+      setRevealBusy(false);
+    }
+  }, [savedRecord, evaluation, revealBusy, lang, profile, hydrateRanking, showToast, handleNextDay]);
+
+  // Compute 3D Stage mode
+  const stageMode: SceneMode = useMemo(() => {
+    if (phase === 'auth') return 'auth';
+    if (phase === 'day') return activeShopId ? 'shop' : 'street';
+    if (phase === 'af1_alert' || phase === 'toilet') return 'toilet';
+    if (phase === 'reveal') return revealDecision === 'appraised' ? 'appraise' : 'reveal';
+    return 'street';
+  }, [phase, activeShopId, revealDecision]);
+
+  const effectiveIsNight = phase === 'toilet' || phase === 'reveal' || phase === 'af1_alert' ? true : isNight;
+  const stageGender = showAvatarModal ? previewGender : profile?.gender ?? authGender;
+  const stageAvatar = showAvatarModal ? previewAvatar : profile?.avatarConfig ?? avatarConfig;
+
   return (
-    <main>
-      <h1>PooTheBest</h1>
-      <p>Scaffolding ready.</p>
-    </main>
+    <div className="app-viewport">
+      <main className="app-shell">
+        {/* 3D Stage Zone */}
+        <section
+          className={`stage-zone ${effectiveIsNight ? 'stage-zone--night' : ''} ${hemorrhoidFlash ? 'stage-zone--pain' : ''}`}
+          aria-label="PooTheBest 3D stage"
+        >
+          <StageCanvas
+            mode={stageMode}
+            isNight={effectiveIsNight}
+            gender={stageGender}
+            avatarConfig={stageAvatar}
+            activeShopId={activeShopId}
+            stoolEval={phase === 'reveal' ? evaluation : null}
+            strainIntensity={phase === 'toilet' ? strainIntensity : 0}
+            hemorrhoidFlash={hemorrhoidFlash}
+          />
+
+          {hemorrhoidFlash && <div className="stage-pain-vignette" aria-hidden="true" />}
+
+          {phase === 'auth' && (
+            <div className="auth-brand">
+              <div className="auth-title-badge">
+                <h1>💩 {t.appTitle}</h1>
+                <p>{t.appTagline}</p>
+              </div>
+            </div>
+          )}
+
+          {profile && phase !== 'auth' && (
+            <TopHud
+              profile={profile}
+              lang={lang}
+              isNight={effectiveIsNight}
+              canToggleDayNight={phase === 'day'}
+              fullness={fullness}
+              maxFullness={maxFullness}
+              activeEffect={activeEffect}
+              onToggleLang={handleToggleLang}
+              onToggleNight={() => setIsNight((prev) => !prev)}
+              onOpenAvatar={handleOpenAvatar}
+              onOpenLeaderboard={() => setShowLeaderboard(true)}
+              onSignOut={handleSignOut}
+              onOpenUpgrade={handleOpenUpgrade}
+            />
+          )}
+        </section>
+
+        {/* Tactile Cream Panel Zone */}
+        <section className="panel-zone">
+          {booting ? (
+            <div
+              className="toy-card row-center"
+              style={{ justifyContent: 'center', padding: 28, marginTop: 12 }}
+            >
+              <span className="spinner" />
+              <strong>{t.loading}</strong>
+            </div>
+          ) : phase === 'auth' ? (
+            <AuthScreen
+              mode="full"
+              lang={lang}
+              gender={authGender}
+              avatarConfig={avatarConfig}
+              onLangChange={setLang}
+              onGenderChange={setAuthGender}
+              onAuthenticated={handleAuthenticated}
+            />
+          ) : phase === 'day' && profile ? (
+            <ShopStreetPanel
+              lang={lang}
+              currentDay={profile.currentDay}
+              money={profile.money}
+              fullness={fullness}
+              maxFullness={maxFullness}
+              mealSlot={mealSlot}
+              activeShopId={activeShopId}
+              consumedFoods={consumedFoods}
+              buying={buyingFood}
+              onMealSlotChange={setMealSlot}
+              onSelectShop={setActiveShopId}
+              onBuyFood={handleBuyFood}
+              onGoToilet={handleGoToilet}
+            />
+          ) : phase === 'toilet' && profile ? (
+            <ToiletMinigame
+              lang={lang}
+              hasAf2Debuff={profile.debuffAf2Constipation}
+              activeEffect={activeEffect}
+              onTelemetry={handleTelemetry}
+              onComplete={handleToiletComplete}
+            />
+          ) : phase === 'reveal' && profile && evaluation && minigameResult ? (
+            <StoolRevealPanel
+              lang={lang}
+              evaluation={evaluation}
+              minigameResult={minigameResult}
+              money={profile.money}
+              isGuest={profile.isGuest}
+              rankBonusPct={rankBonusPct}
+              activeEffect={activeEffect}
+              currentRanked={activeRankedStool}
+              decision={revealDecision}
+              savedRecord={savedRecord}
+              busy={revealBusy}
+              error={revealError}
+              onFlush={handleFlush}
+              onAppraise={handleAppraise}
+              onEquipRanked={handleEquipRanked}
+              onNextDay={handleNextDay}
+              onOpenUpgrade={handleOpenUpgrade}
+            />
+          ) : null}
+        </section>
+
+        {/* AF1 Emergency Alert Modal */}
+        {phase === 'af1_alert' && (
+          <div className="modal-backdrop" role="alertdialog" aria-modal="true">
+            <div className="modal-card stack-md" style={{ textAlign: 'center', borderColor: 'var(--danger)' }}>
+              <div style={{ fontSize: '3.2rem', lineHeight: 1 }} aria-hidden="true">
+                🚨💩
+              </div>
+              <div>
+                <span className="pill pill--danger" style={{ marginBottom: 6 }}>
+                  <AlertTriangle size={13} /> AF1 EMERGENCY
+                </span>
+                <h2 style={{ margin: '4px 0 0', color: 'var(--danger)' }}>{t.alerts.af1Title}</h2>
+                <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--espresso-soft)' }}>
+                  {t.alerts.af1Body}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="toy-btn toy-btn--danger toy-btn--block"
+                onClick={handleGoToilet}
+              >
+                {lang === 'zh' ? '冲去厕所！' : 'Rush to Toilet!'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Onboarding Modal */}
+        {showOnboarding && profile && (
+          <OnboardingModal lang={lang} onComplete={handleCompleteOnboarding} />
+        )}
+
+        {/* Leaderboard Modal */}
+        {showLeaderboard && profile && (
+          <LeaderboardModal
+            lang={lang}
+            currentUserId={profile.id}
+            isGuest={profile.isGuest}
+            activeEffect={activeEffect}
+            onRankBonusLoaded={setRankBonusPct}
+            onOpenUpgrade={handleOpenUpgrade}
+            onClose={() => setShowLeaderboard(false)}
+          />
+        )}
+
+        {/* Avatar Wardrobe Modal */}
+        {showAvatarModal && profile && (
+          <AvatarModal
+            lang={lang}
+            gender={previewGender}
+            avatarConfig={previewAvatar}
+            onPreviewChange={(nextGender, nextConfig) => {
+              setPreviewGender(nextGender);
+              setPreviewAvatar(nextConfig);
+            }}
+            onSave={handleSaveAvatar}
+            onCancel={() => {
+              setPreviewGender(profile.gender);
+              setPreviewAvatar(profile.avatarConfig);
+              setShowAvatarModal(false);
+            }}
+          />
+        )}
+
+        {/* Guest -> Sign Up Upgrade Modal */}
+        {showUpgradeModal && profile && (
+          <AuthScreen
+            mode="upgrade"
+            lang={lang}
+            gender={upgradeGender}
+            avatarConfig={profile.avatarConfig}
+            initialUsername={profile.username}
+            onLangChange={setLang}
+            onGenderChange={setUpgradeGender}
+            onAuthenticated={handleAuthenticated}
+            onClose={() => setShowUpgradeModal(false)}
+          />
+        )}
+
+        {/* Floating Toast */}
+        {toast && (
+          <div className="toast-pill" role="status" aria-live="polite">
+            {toast}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }
