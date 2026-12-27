@@ -148,6 +148,18 @@ export interface I18nStrings {
     colStool: string;
     colScore: string;
     colEffect: string;
+    tapHint: string;
+    backToBoard: string;
+    detailTitle: string;
+    ownerSection: string;
+    specimenSection: string;
+    ownerDay: string;
+    producedDay: string;
+    outfitLabel: string;
+    critiqueLabel: string;
+    metricsLabel: string;
+    loadError: string;
+    notFound: string;
   };
   avatar: {
     title: string;
@@ -405,6 +417,18 @@ export const I18N: Record<Language, I18nStrings> = {
       colStool: 'Specimen',
       colScore: 'Score',
       colEffect: 'Buff',
+      tapHint: 'Tap any player to inspect their outfit & specimen',
+      backToBoard: 'Back',
+      detailTitle: 'Throne Dossier',
+      ownerSection: 'Owner & Outfit',
+      specimenSection: 'Ranked Specimen',
+      ownerDay: 'Current',
+      producedDay: 'Produced',
+      outfitLabel: 'Equipped Outfit',
+      critiqueLabel: 'Appraiser Notes',
+      metricsLabel: 'Lab Metrics',
+      loadError: 'Could not load player details. Try again.',
+      notFound: 'This player is no longer on the ranking.',
     },
     avatar: {
       title: 'Chibi Wardrobe',
@@ -660,6 +684,18 @@ export const I18N: Record<Language, I18nStrings> = {
       colStool: '作品',
       colScore: '分数',
       colEffect: '被动',
+      tapHint: '点击任意玩家，查看穿搭造型与上榜便便详情',
+      backToBoard: '返回榜单',
+      detailTitle: '榜上作品档案',
+      ownerSection: '玩家与穿搭',
+      specimenSection: '上榜大便状态',
+      ownerDay: '当前进度',
+      producedDay: '产出时间',
+      outfitLabel: '当前服装',
+      critiqueLabel: '鉴定师评语',
+      metricsLabel: '成分检测',
+      loadError: '读取详情失败，请稍后重试。',
+      notFound: '该玩家已不在排行榜上。',
     },
     avatar: {
       title: '潮玩换装间',

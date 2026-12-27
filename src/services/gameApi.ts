@@ -28,6 +28,7 @@ import type {
   MinigameResult,
   PassiveEffectCode,
   PlayerProfile,
+  RankedStoolDetail,
   RankingEntry,
   StoolColorVariant,
   StoolRecord,
@@ -114,6 +115,62 @@ interface LeaderboardRpcResponse {
   callerRank: number | null;
   totalRanked: number;
   rankBonusPct: number;
+}
+
+export interface RankedStoolDetailRow {
+  userId: string;
+  username: string;
+  gender: Gender;
+  avatarConfig?: Partial<AvatarConfig> | null;
+  ownerCurrentDay: number | string;
+  rank: number | string;
+  totalRanked: number | string;
+  stoolRecordId: string;
+  stoolDayNumber: number | string;
+  stoolName: string;
+  bristolType: number | string;
+  colorVariant: StoolColorVariant;
+  healthScore: number | string;
+  minigameStats?: MinigameResult | null;
+  mealsSummary?: ConsumedFood[] | null;
+  af1Triggered?: boolean;
+  af2Triggered?: boolean;
+  critiqueEn?: string | null;
+  critiqueZh?: string | null;
+  passiveEffectCode: PassiveEffectCode;
+  passiveEffectValue: number | string;
+  passiveEffectLabelEn?: string | null;
+  passiveEffectLabelZh?: string | null;
+  updatedAt: string;
+}
+
+export function mapRankedStoolDetail(raw: RankedStoolDetailRow): RankedStoolDetail {
+  return {
+    userId: raw.userId,
+    username: raw.username,
+    gender: raw.gender === 'female' ? 'female' : 'male',
+    avatarConfig: normalizeAvatarConfig(raw.avatarConfig),
+    ownerCurrentDay: Number(raw.ownerCurrentDay ?? 1),
+    rank: Number(raw.rank ?? 1),
+    totalRanked: Number(raw.totalRanked ?? 1),
+    stoolRecordId: raw.stoolRecordId,
+    stoolDayNumber: Number(raw.stoolDayNumber ?? 1),
+    stoolName: raw.stoolName,
+    bristolType: Number(raw.bristolType) as BristolType,
+    colorVariant: raw.colorVariant,
+    healthScore: Number(raw.healthScore ?? 0),
+    minigameStats: raw.minigameStats ?? null,
+    mealsSummary: Array.isArray(raw.mealsSummary) ? raw.mealsSummary : [],
+    af1Triggered: Boolean(raw.af1Triggered),
+    af2Triggered: Boolean(raw.af2Triggered),
+    critiqueEn: raw.critiqueEn ?? '',
+    critiqueZh: raw.critiqueZh ?? '',
+    passiveEffectCode: raw.passiveEffectCode,
+    passiveEffectValue: Number(raw.passiveEffectValue ?? 0),
+    passiveEffectLabelEn: raw.passiveEffectLabelEn ?? '',
+    passiveEffectLabelZh: raw.passiveEffectLabelZh ?? '',
+    updatedAt: raw.updatedAt,
+  };
 }
 
 interface CompleteDayRpcResponse {
@@ -987,6 +1044,48 @@ export async function getLeaderboardWithRank(limit = 50): Promise<LeaderboardRes
   } catch {
     return { entries: [], callerRank: null, totalRanked: 0, rankBonusPct: 0 };
   }
+}
+
+export async function getRankedStoolDetail(userId: string): Promise<RankedStoolDetail | null> {
+  if (userId.startsWith('guest-') || !supabase) {
+    const guest = readGuestState();
+    if (!guest || guest.profile.id !== userId || !guest.activeRanking) return null;
+    const ranked = guest.activeRanking;
+    const record = guest.records.find((r) => r.id === ranked.stoolRecordId);
+    return {
+      userId: guest.profile.id,
+      username: ranked.username,
+      gender: guest.profile.gender,
+      avatarConfig: normalizeAvatarConfig(guest.profile.avatarConfig),
+      ownerCurrentDay: guest.profile.currentDay,
+      rank: ranked.rank ?? 1,
+      totalRanked: 1,
+      stoolRecordId: ranked.stoolRecordId,
+      stoolDayNumber: record?.dayNumber ?? guest.profile.currentDay,
+      stoolName: ranked.stoolName,
+      bristolType: ranked.bristolType,
+      colorVariant: ranked.colorVariant,
+      healthScore: ranked.healthScore,
+      minigameStats: record?.minigameStats ?? null,
+      mealsSummary: Array.isArray(record?.mealsSummary) ? record.mealsSummary : [],
+      af1Triggered: Boolean(record?.af1Triggered),
+      af2Triggered: Boolean(record?.af2Triggered),
+      critiqueEn: record?.critiqueEn ?? '',
+      critiqueZh: record?.critiqueZh ?? '',
+      passiveEffectCode: ranked.passiveEffectCode,
+      passiveEffectValue: ranked.passiveEffectValue,
+      passiveEffectLabelEn: ranked.passiveEffectLabelEn,
+      passiveEffectLabelZh: ranked.passiveEffectLabelZh,
+      updatedAt: ranked.updatedAt,
+    };
+  }
+
+  const { data, error } = await supabase.rpc('get_ranked_stool_detail', {
+    p_user_id: userId,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return mapRankedStoolDetail(data as RankedStoolDetailRow);
 }
 
 export async function getActiveRankedStool(userId?: string): Promise<RankingEntry | null> {

@@ -201,6 +201,33 @@ export interface RankingEntry {
   rank?: number;
 }
 
+export interface RankedStoolDetail {
+  userId: string;
+  username: string;
+  gender: Gender;
+  avatarConfig: AvatarConfig;
+  ownerCurrentDay: number;
+  rank: number;
+  totalRanked: number;
+  stoolRecordId: string;
+  stoolDayNumber: number;
+  stoolName: string;
+  bristolType: BristolType;
+  colorVariant: StoolColorVariant;
+  healthScore: number;
+  minigameStats: MinigameResult | null;
+  mealsSummary: ConsumedFood[];
+  af1Triggered: boolean;
+  af2Triggered: boolean;
+  critiqueEn: string;
+  critiqueZh: string;
+  passiveEffectCode: PassiveEffectCode;
+  passiveEffectValue: number;
+  passiveEffectLabelEn: string;
+  passiveEffectLabelZh: string;
+  updatedAt: string;
+}
+
 export interface StoolRecord {
   id: string;
   userId: string;
