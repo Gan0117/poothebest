@@ -1,6 +1,6 @@
-# PooTheBest — Product Requirement Document (v0.1 Draft)
+# PooTheBest — Product Requirement Document (v1.0 Locked)
 
-> **Status:** Draft v0.1 — Pending stakeholder sign-off on Section 10 open questions before Milestone 1 coding begins.
+> **Status:** Locked v1.0 — Stakeholder sign-off completed on 2026-12-27. Ready for implementation.
 
 ## 1. Product Overview
 
@@ -9,11 +9,12 @@
 - **Genre:** 3D stylized life-sim / comedic minigame + online leaderboard
 - **Setting:** 2020s Malaysia (Mamak, kopitiam, shophouse street)
 - **Target Audience:** Teenagers (casual, humorous, shareable)
-- **Platform:** Web (desktop & mobile browsers)
+- **Platform:** Web (mobile portrait-first / responsive; centered mobile frame on wide desktop screens for natural one-thumb toilet pushing)
+- **Language:** Bilingual **EN / ZH toggle** infused with Malaysian/Manglish local flavor (*Mamak, Tapau, Kosong, Banjir, Kaw, Shiok, Walao, Aiyo, 嘛嘛档, 杂饭, 凉茶, 冲掉, 拉屎*)
 
 ## 2. Art Direction & UI Style
 
-Reference: **https://bosskira.zykco.com/** (inspected on 2026-12-27)
+Pure visual direction specification:
 
 - **3D Aesthetic:** Soft, tactile **chibi / vinyl-toy stylized cartoon 3D** with smooth matte-satin PBR shading (subtle plastic/ceramic specular highlights, warm skin tone, no harsh cel outlines or flat voxel facets).
 - **Proportions:** Classic **1:2.2 to 1:2.5** head-to-body chibi ratio — oversized rounded heads, chubby cheeks, large glossy black eyes with white catchlights, sculpted chunky hair, stubby limbs, rounded mitten hands.
@@ -61,6 +62,9 @@ flowchart LR
     I --> H
 ```
 
+- **Core Flow:**
+  - Daytime features visual **Breakfast / Lunch / Dinner (早/午/晚)** meal slots paired with a daily **Fullness Cap** (base `100`; reduced to `70` on AF1 next-day debuff; expandable via active stool passive effect).
+  - Each shop visit allows buying multiple items (e.g., main + drink or multiple Chap Fan dishes) up to remaining fullness/budget; player may advance/skip to the Night Toilet anytime.
 - **AF1 — Food Health Too Low (Stomach Upset / 拉肚子):**
   - Trigger: Cumulative food health/hygiene score drops below the daily threshold.
   - Outcome: Immediate forced trip to the toilet; player **cannot continue eating** for the rest of the day; produces an unhealthy loose stool (Bristol Type 6–7); **next day's max fullness cap is reduced**.
@@ -132,30 +136,41 @@ Each shop visit can roll dynamic status modifiers on selected dishes:
 | **Boss's Special (老板推荐)** | Slight quality boost & surprise fiber/flavor | Fun daily pick |
 | **Overnight / Cold (隔夜冷掉)** | Slight discount; mild hygiene penalty | Realistic kopitiam gamble |
 
-## 8. Economy & Online Community Ranking
+## 8. Economy, Appraised Stool Passive Effects & Online Community Ranking
 
-- **Food Cost:** Paid in **RM** per item selected.
-- **Flush Payout:** Flushing a stool earns **RM**, scaled by stool health score (Type 4 gold standard pays best; Type 1/7 pay least).
-- **Appraisal Fee:** Paid in **RM** per appraisal attempt with the Poo Appraiser.
-- **Single Active Ranked Stool:** Each player may have **at most 1 stool** active on the online community leaderboard at a time.
-- **Ranking Earnings Bonus:** Higher leaderboard standing increases flush earnings by **~10%** (flat vs. tiered pending Section 10 sign-off).
+- **Starting Capital:** **RM 30.00**.
+- **Broke Fallback:** **Free Plain Congee (免费清粥)** — always RM 0.00, fills modest fullness with gentle mild hydration/fiber so the player is never soft-locked, or skip directly to the Night Toilet.
+- **Food Cost:** Paid in **RM** per item selected (modified by dynamic food status multipliers).
+- **Flush vs. Appraise (Strictly Exclusive):**
+  - **Flush (冲掉):** Earns RM scaled by stool health score (Type 4 gold standard pays best; Type 1/7 pay least), plus ranking tier bonus and any active stool passive flush bonus; advances to next day.
+  - **Appraise (鉴定):** Costs an RM fee per attempt (no flush RM earned), reveals benchmark score + Poo Appraiser critique + a **rolled Passive Effect**, prompts whether to place/replace the stool on the Community Ranking, then advances to next day.
+- **Appraised Stool Passive Effects (大便鉴定效果):**
+  - Every appraised stool rolls a **Passive Effect** tied to its Bristol quality and dietary traits (e.g., `Stool Health +3 / +5`, `Flush Earnings +5% / +8%`, `Perfect Zone Width +6%`, `Appraisal Fee -15%`, `Gut Shield (Lower AF1 Risk)`, `Fiber Boost +10%`, `Max Fullness +10`).
+  - **Activation:** Placing the appraised stool on the Community Ranking activates its passive effect for future days until replaced — creating strategic trade-offs between leaderboard score and buff utility.
+- **Online Community Ranking (All-Time + Realtime WebSocket):**
+  - **Single Active Ranked Stool:** Each player may have **at most 1 stool** active on the online leaderboard at a time. When appraising a new stool, a modal prompts the player to keep the old ranked stool or replace it (recommended when score is higher or effect is preferred).
+  - **Realtime Updates:** Powered by **Supabase Realtime (WebSocket)** subscriptions on `public.rankings` with graceful fallback to standard fetch if WebSocket is unavailable.
+  - **Tiered Ranking Bonus (around ~10%):** Top 50% `+5%`, Top 20% `+10%`, Top 10% `+15%` applied to flush earnings.
 
 ## 9. Tech Stack & Infrastructure
 
-- **Frontend:** Vite + TypeScript + Three.js (lightweight UI layer decided in Milestone 1).
+- **Frontend:** Vite + React + TypeScript + Three.js (procedural chibi vinyl-toy 3D models for v1, structured cleanly for future `.glb` swaps).
 - **Backend:** Supabase (`Gan0117's Project`, ref `dtoftkwrygersflthehh`, URL `https://dtoftkwrygersflthehh.supabase.co`).
-  - Auth for player accounts.
-  - Postgres tables with strict Row Level Security (RLS).
-  - Server-side RPC / Edge Functions for anti-cheat appraisal scoring and ranking updates.
+  - Auth: **Email + Password** plus **Guest (游客试玩)** mode (anonymous sign-in or seamless local guest state with upgrade/register option).
+  - Postgres tables with strict Row Level Security (RLS) and `public.rankings` published to Supabase Realtime.
+  - Server-side `SECURITY DEFINER` RPCs for atomic economy, stool recording, and ranking writes.
 - **Security Note:** Schema migrations run via Supabase MCP; no database password is needed in `.env`. Frontend uses only `VITE_SUPABASE_URL` and the publishable/anon key.
 
-## 10. Open Questions (v0.1 -> v1.0 Sign-Off)
+## 10. Locked Decisions Log (v1.0)
 
-1. `[TBD]` **Language:** English (with Manglish), Chinese (with Malaysian terms), or bilingual EN/ZH toggle? *(Recommended: Bilingual EN/ZH toggle + local flavor)*
-2. `[TBD]` **Viewport Priority:** Mobile portrait-first (like Boss Kira, centered on desktop) or desktop landscape-first? *(Recommended: Mobile portrait-first / responsive for one-thumb toilet pushing)*
-3. `[TBD]` **Economy & Appraisal Exclusivity:** Starting RM (recommended: RM 30)? Broke fallback (free plain water / porridge / skip)? After paying to appraise, can the player also earn flush RM for that stool, or is it strictly Flush (earn) vs. Appraise (pay for rank)?
-4. `[TBD]` **Ranking Rules:** All-time vs. weekly reset? When appraising a new stool, auto-overwrite or prompt player to choose whether to replace? Flat +10% bonus for ranked players or tiered (e.g., Top 50% +5%, Top 20% +10%, Top 10% +15%)?
-5. `[TBD]` **Daytime Meal Structure:** Strict Breakfast / Lunch / Dinner slots, or a single free fullness meter (0–100%) across all 6 shops until full or skipping to night? *(Recommended: Visual 3-meal slots + fullness cap, allowing main + drink per visit)*
-6. `[TBD]` **Food Status Approval:** Approve the 6 proposed dynamic food statuses in Section 7.2, or add/remove any?
-7. `[TBD]` **Auth Providers:** Email + password (+ optional Guest play-first mode), or add Google OAuth? *(Recommended: Email + password + Guest)*
-8. `[TBD]` **First-Launch 3D Assets:** Procedural Three.js BossKira-style vinyl-toy models for v1 (replaceable with `.glb` later)?
+| # | Topic | Locked Decision |
+| --- | --- | --- |
+| 1 | Language | Bilingual EN/ZH toggle infused with Malaysian/Manglish local terms |
+| 2 | Viewport Priority | Mobile portrait-first / responsive (centered frame on desktop) |
+| 3 | Economy & Appraisal | Start RM 30.00; broke fallback = Free Plain Congee (免费清粥) or skip; strict Flush vs. Appraise exclusivity |
+| 4 | Ranking & Realtime | All-Time leaderboard with Supabase Realtime WebSocket; player chooses whether to replace active stool; tiered bonus (`+5% / +10% / +15%`) |
+| 5 | Daytime Meals | Visual Breakfast / Lunch / Dinner slots + Fullness Cap (multi-item purchase per shop visit, skip to night anytime) |
+| 6 | Food Statuses | Approved all 6 dynamic statuses (`Fresh`, `Extra Spicy`, `Extra Oily`, `Near-Expiry 50% Off`, `Boss's Special`, `Overnight/Cold`) |
+| 7 | Auth Providers | Email + Password + Guest play-first mode |
+| 8 | First-Launch 3D Assets | Procedural Three.js chibi vinyl-toy models for v1 (`.glb`-ready architecture) |
+| 9 | Stool Passive Effects | Appraised stools roll a passive effect (e.g., Health `+3/+5`, Flush `+5%/+8%`, Perfect Zone `+6%`, Appraisal `-15%`, AF1 Shield, Fiber `+10%`, Max Fullness `+10`) activated while placed on Ranking |

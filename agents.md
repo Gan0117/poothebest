@@ -27,12 +27,12 @@ Before starting work, download assigned Notion skills via `notion-download-skill
 - **Notion Skills:** `domain-modeling` (`4438bc8a-5938-81cf-a7b4-d4a07ccb9b55`), `research` (`4438bc8a-5938-8132-8fde-c6165af83001`), `writing-for-agents` (`4308bc8a-5938-805b-9044-fdd516fd1b52`).
 
 ### 2. `scene-3d-artist`
-- **Owns:** Three.js scene engine, BossKira-inspired chibi vinyl-toy player avatar (M/F + light customization), jazzy Poo Appraiser NPC (monocle, tailcoat, handlebar mustache), Malaysian shop backdrops, Day/Night lighting, procedural 3D Bristol Stool generator (Types 1–7 + color/FX modifiers).
+- **Owns:** Three.js scene engine, chibi vinyl-toy player avatar (M/F + light customization), jazzy Poo Appraiser NPC (monocle, tailcoat, handlebar mustache), Malaysian shop backdrops, Day/Night lighting, procedural 3D Bristol Stool generator (Types 1–7 + color/FX modifiers).
 - **Done When:** Every 3D asset renders cleanly at 60fps target on desktop and mobile viewports with smooth PBR materials, proper contact lighting, disposal cleanup, and zero console errors.
 - **Notion Skills:** `frontend-developer` (`42c8bc8a-5938-8072-bf1e-c16e7a96f156`), `emil-design-eng` (`42d8bc8a-5938-8087-8583-e9eccf62e29b`), `ponytail` (`4438bc8a-5938-8137-8637-c27b22c490e2`).
 
 ### 3. `ui-ux-engineer`
-- **Owns:** BossKira-inspired 2D HUD/modals (cream cards, espresso outlines, 3D pill buttons), Auth screens, new-user onboarding guidance, shop/food detail cards, 10s Toilet Force Gauge minigame UI (with hemorrhoid shrinking zone), Appraisal reveal & Community Ranking leaderboard UI.
+- **Owns:** Warm cream/espresso tactile 2D HUD/modals (cream cards, espresso outlines, 3D pill buttons), Auth screens, new-user onboarding guidance, shop/food detail cards, 10s Toilet Force Gauge minigame UI (with hemorrhoid shrinking zone), Appraisal reveal & Community Ranking leaderboard UI.
 - **Done When:** Responsive across mobile and desktop viewports, touch/keyboard accessible, zero raw health score exposure on food cards, and polished feedback states (loading, errors, AF1/AF2 alerts).
 - **Notion Skills:** `UI-designer` (`42c8bc8a-5938-801a-9b49-e041d62d290c`), `impeccable` (`4358bc8a-5938-8128-b7f6-e58965bdba42`), `frontend-developer` (`42c8bc8a-5938-8072-bf1e-c16e7a96f156`), `emil-design-eng` (`42d8bc8a-5938-8087-8583-e9eccf62e29b`).
 
