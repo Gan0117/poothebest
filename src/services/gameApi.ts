@@ -37,6 +37,7 @@ interface ProfileRow {
   language: Language;
   money: number | string;
   current_day: number;
+  bag_capacity?: number;
   onboarding_completed: boolean;
   debuff_af1_max_fullness: boolean;
   debuff_af2_constipation: boolean;
@@ -53,7 +54,8 @@ interface StoolRecordRow {
   meals_summary: ConsumedFood[];
   af1_triggered: boolean;
   af2_triggered: boolean;
-  action_taken: 'flushed' | 'appraised';
+  action_taken: 'flushed' | 'appraised' | 'stored';
+  in_bag?: boolean;
   flush_earnings: number | string;
   appraisal_fee: number | string;
   critique_en: string;
@@ -114,7 +116,8 @@ export interface CompleteDayStoolPayload {
   mealsSummary: ConsumedFood[];
   af1Triggered: boolean;
   af2Triggered: boolean;
-  actionTaken: 'flushed' | 'appraised';
+  actionTaken: 'flushed' | 'appraised' | 'stored';
+  storeInBag?: boolean;
   flushEarnings: number;
   appraisalFee: number;
   critiqueEn: string;
@@ -160,6 +163,7 @@ function mapProfileRow(row: ProfileRow, isGuest: boolean): PlayerProfile {
     language: row.language,
     money: Number(row.money),
     currentDay: Number(row.current_day),
+    bagCapacity: Number(row.bag_capacity ?? 5),
     onboardingCompleted: Boolean(row.onboarding_completed),
     debuffAf1MaxFullness: Boolean(row.debuff_af1_max_fullness),
     debuffAf2Constipation: Boolean(row.debuff_af2_constipation),
@@ -179,6 +183,7 @@ function mapStoolRecordRow(row: StoolRecordRow): StoolRecord {
     af1Triggered: Boolean(row.af1_triggered),
     af2Triggered: Boolean(row.af2_triggered),
     actionTaken: row.action_taken,
+    inBag: Boolean(row.in_bag),
     flushEarnings: Number(row.flush_earnings),
     appraisalFee: Number(row.appraisal_fee),
     critiqueEn: row.critique_en ?? '',
@@ -221,7 +226,18 @@ function readGuestState(): GuestState | null {
   try {
     const raw = storage.getItem(GUEST_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as GuestState;
+    const parsed = JSON.parse(raw) as GuestState;
+    if (!parsed?.profile) return null;
+    return {
+      profile: {
+        ...parsed.profile,
+        bagCapacity: Number(parsed.profile.bagCapacity ?? 5),
+      },
+      records: Array.isArray(parsed.records)
+        ? parsed.records.map((r) => ({ ...r, inBag: Boolean(r.inBag) }))
+        : [],
+      activeRanking: parsed.activeRanking ?? null,
+    };
   } catch {
     return null;
   }
@@ -404,6 +420,7 @@ export async function signInAsGuest(
         language,
         money: 30,
         currentDay: 1,
+        bagCapacity: 5,
         onboardingCompleted: false,
         debuffAf1MaxFullness: false,
         debuffAf2Constipation: false,
@@ -431,7 +448,7 @@ export async function loadProfile(userId?: string): Promise<PlayerProfile | null
     const { data, error } = await supabase
       .from('profiles')
       .select(
-        'id, username, gender, avatar_config, language, money, current_day, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
+        'id, username, gender, avatar_config, language, money, current_day, bag_capacity, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
       )
       .eq('id', targetId)
       .maybeSingle();
@@ -542,6 +559,7 @@ export async function completeDayStool(
       p_critique_zh: payload.critiqueZh,
       p_passive_effect_code: payload.passiveEffectCode,
       p_passive_effect_value: payload.passiveEffectValue,
+      p_store_in_bag: Boolean(payload.storeInBag),
     });
     if (error) throw new Error(error.message);
     const parsed = data as CompleteDayRpcResponse;
@@ -553,13 +571,25 @@ export async function completeDayStool(
 
   const guest = readGuestState();
   if (!guest) throw new Error('No active player profile found.');
-  const flushEarnings = payload.actionTaken === 'flushed' ? roundRm(Math.max(0, payload.flushEarnings)) : 0;
-  const appraisalFee = payload.actionTaken === 'appraised' ? roundRm(Math.max(0, payload.appraisalFee)) : 0;
+  const flushEarnings =
+    payload.actionTaken === 'flushed' ? roundRm(Math.max(0, payload.flushEarnings)) : 0;
+  const appraisalFee =
+    payload.actionTaken === 'appraised' ? roundRm(Math.max(0, payload.appraisalFee)) : 0;
+  const inBag =
+    payload.actionTaken === 'stored' ||
+    (payload.actionTaken === 'appraised' && Boolean(payload.storeInBag));
+
+  if (inBag) {
+    const used = guest.records.filter((r) => r.inBag).length;
+    if (used >= guest.profile.bagCapacity) {
+      throw new Error('Container is full.');
+    }
+  }
 
   let nextMoney = guest.profile.money;
   if (payload.actionTaken === 'flushed') {
     nextMoney = roundRm(nextMoney + flushEarnings);
-  } else {
+  } else if (payload.actionTaken === 'appraised') {
     if (nextMoney < appraisalFee) {
       throw new Error('Insufficient funds for appraisal.');
     }
@@ -578,6 +608,7 @@ export async function completeDayStool(
     af1Triggered: payload.af1Triggered,
     af2Triggered: payload.af2Triggered,
     actionTaken: payload.actionTaken,
+    inBag,
     flushEarnings,
     appraisalFee,
     critiqueEn: payload.critiqueEn,
@@ -700,7 +731,7 @@ export async function getStoolHistory(limit = 20): Promise<StoolRecord[]> {
     const { data, error } = await supabase
       .from('stool_records')
       .select(
-        'id, user_id, day_number, bristol_type, color_variant, health_score, minigame_stats, meals_summary, af1_triggered, af2_triggered, action_taken, flush_earnings, appraisal_fee, critique_en, critique_zh, passive_effect_code, passive_effect_value, created_at',
+        'id, user_id, day_number, bristol_type, color_variant, health_score, minigame_stats, meals_summary, af1_triggered, af2_triggered, action_taken, in_bag, flush_earnings, appraisal_fee, critique_en, critique_zh, passive_effect_code, passive_effect_value, created_at',
       )
       .eq('user_id', session.user.id)
       .order('created_at', { ascending: false })
@@ -711,6 +742,192 @@ export async function getStoolHistory(limit = 20): Promise<StoolRecord[]> {
 
   const guest = readGuestState();
   return guest ? guest.records.slice(0, safeLimit) : [];
+}
+
+export async function getBagStools(): Promise<StoolRecord[]> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase
+      .from('stool_records')
+      .select(
+        'id, user_id, day_number, bristol_type, color_variant, health_score, minigame_stats, meals_summary, af1_triggered, af2_triggered, action_taken, in_bag, flush_earnings, appraisal_fee, critique_en, critique_zh, passive_effect_code, passive_effect_value, created_at',
+      )
+      .eq('user_id', session.user.id)
+      .eq('in_bag', true)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data as StoolRecordRow[]).map(mapStoolRecordRow);
+  }
+
+  const guest = readGuestState();
+  return guest ? guest.records.filter((r) => r.inBag) : [];
+}
+
+export async function upgradeBagCapacity(): Promise<PlayerProfile> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('upgrade_bag_capacity');
+    if (error) throw new Error(error.message);
+    return mapProfileRow(data as ProfileRow, Boolean(session.user.is_anonymous));
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  if (guest.profile.bagCapacity >= 50) {
+    throw new Error('Container capacity already maxed.');
+  }
+  if (guest.profile.money < 10) {
+    throw new Error('Insufficient funds.');
+  }
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money - 10),
+    bagCapacity: guest.profile.bagCapacity + 1,
+  };
+  writeGuestState({ ...guest, profile: updatedProfile });
+  return updatedProfile;
+}
+
+export async function saveStoolToBag(stoolRecordId: string): Promise<StoolRecord> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('save_stool_to_bag', {
+      p_stool_record_id: stoolRecordId,
+    });
+    if (error) throw new Error(error.message);
+    return mapStoolRecordRow(data as StoolRecordRow);
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const target = guest.records.find((r) => r.id === stoolRecordId);
+  if (!target) throw new Error('Stool record not found.');
+  if (target.actionTaken !== 'appraised') {
+    throw new Error('Only appraised stools can be saved to container.');
+  }
+  if (target.inBag) return target;
+  const used = guest.records.filter((r) => r.inBag).length;
+  if (used >= guest.profile.bagCapacity) {
+    throw new Error('Container is full.');
+  }
+  const updatedRecord: StoolRecord = { ...target, inBag: true };
+  writeGuestState({
+    ...guest,
+    records: guest.records.map((r) => (r.id === stoolRecordId ? updatedRecord : r)),
+  });
+  return updatedRecord;
+}
+
+export async function removeStoolFromBag(stoolRecordId: string): Promise<StoolRecord> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('remove_stool_from_bag', {
+      p_stool_record_id: stoolRecordId,
+    });
+    if (error) throw new Error(error.message);
+    return mapStoolRecordRow(data as StoolRecordRow);
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const target = guest.records.find((r) => r.id === stoolRecordId);
+  if (!target) throw new Error('Stool record not found.');
+  const updatedRecord: StoolRecord = { ...target, inBag: false };
+  writeGuestState({
+    ...guest,
+    records: guest.records.map((r) => (r.id === stoolRecordId ? updatedRecord : r)),
+  });
+  return updatedRecord;
+}
+
+export async function flushBagStool(
+  stoolRecordId: string,
+  flushEarnings: number,
+): Promise<CompleteDayStoolResult> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('flush_bag_stool', {
+      p_stool_record_id: stoolRecordId,
+      p_flush_earnings: roundRm(flushEarnings),
+    });
+    if (error) throw new Error(error.message);
+    const parsed = data as CompleteDayRpcResponse;
+    return {
+      record: mapStoolRecordRow(parsed.record),
+      profile: mapProfileRow(parsed.profile, Boolean(session.user.is_anonymous)),
+    };
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const target = guest.records.find((r) => r.id === stoolRecordId);
+  if (!target || !target.inBag || target.actionTaken !== 'stored') {
+    throw new Error('Only unappraised stored stools can be flushed.');
+  }
+  const earnings = roundRm(Math.max(0, flushEarnings));
+  const updatedRecord: StoolRecord = {
+    ...target,
+    inBag: false,
+    actionTaken: 'flushed',
+    flushEarnings: earnings,
+    appraisalFee: 0,
+  };
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money + earnings),
+  };
+  writeGuestState({
+    ...guest,
+    profile: updatedProfile,
+    records: guest.records.map((r) => (r.id === stoolRecordId ? updatedRecord : r)),
+  });
+  return { record: updatedRecord, profile: updatedProfile };
+}
+
+export async function appraiseBagStool(
+  stoolRecordId: string,
+  appraisalFee: number,
+): Promise<CompleteDayStoolResult> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('appraise_bag_stool', {
+      p_stool_record_id: stoolRecordId,
+      p_appraisal_fee: roundRm(appraisalFee),
+    });
+    if (error) throw new Error(error.message);
+    const parsed = data as CompleteDayRpcResponse;
+    return {
+      record: mapStoolRecordRow(parsed.record),
+      profile: mapProfileRow(parsed.profile, Boolean(session.user.is_anonymous)),
+    };
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const target = guest.records.find((r) => r.id === stoolRecordId);
+  if (!target || !target.inBag || target.actionTaken !== 'stored') {
+    throw new Error('Only unappraised stored stools can be appraised.');
+  }
+  const fee = roundRm(Math.max(0, appraisalFee));
+  if (guest.profile.money < fee) {
+    throw new Error('Insufficient funds for appraisal.');
+  }
+  const updatedRecord: StoolRecord = {
+    ...target,
+    actionTaken: 'appraised',
+    appraisalFee: fee,
+    flushEarnings: 0,
+  };
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money - fee),
+  };
+  writeGuestState({
+    ...guest,
+    profile: updatedProfile,
+    records: guest.records.map((r) => (r.id === stoolRecordId ? updatedRecord : r)),
+  });
+  return { record: updatedRecord, profile: updatedProfile };
 }
 
 export function subscribeToRankings(onChange: () => void): () => void {

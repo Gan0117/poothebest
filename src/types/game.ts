@@ -117,6 +117,7 @@ export interface PlayerProfile {
   language: Language;
   money: number;
   currentDay: number;
+  bagCapacity: number;
   onboardingCompleted: boolean;
   debuffAf1MaxFullness: boolean;
   debuffAf2Constipation: boolean;
@@ -149,7 +150,8 @@ export interface StoolRecord {
   mealsSummary: ConsumedFood[];
   af1Triggered: boolean;
   af2Triggered: boolean;
-  actionTaken: 'flushed' | 'appraised';
+  actionTaken: 'flushed' | 'appraised' | 'stored';
+  inBag: boolean;
   flushEarnings: number;
   appraisalFee: number;
   critiqueEn: string;

@@ -6,12 +6,15 @@ import { getPassiveEffectByCode, PASSIVE_EFFECTS, rollStoolPassiveEffect } from 
 import type { BristolType, ConsumedFood, MinigameResult, StoolColorVariant } from '../../types/game';
 import {
   AF1_MAX_FULLNESS,
+  BAG_SLOT_COST_RM,
   BASE_APPRAISAL_FEE,
   BASE_MAX_FULLNESS,
+  STARTING_BAG_CAPACITY,
   STARTING_MONEY,
   aggregateNutrition,
   checkAf1Triggered,
   checkAf2LowFiber,
+  computeFlushEarnings,
   evaluateDailyStool,
   getAppraisalFee,
   getEffectiveFullness,
@@ -212,6 +215,11 @@ describe('nutrition & Bristol stool engine', () => {
 
   it('keeps economy constants and all passive effect modifiers exact', () => {
     expect(STARTING_MONEY).toBe(30);
+    expect(STARTING_BAG_CAPACITY).toBe(5);
+    expect(BAG_SLOT_COST_RM).toBe(10);
+    expect(computeFlushEarnings(4, 80, 10, null)).toBeGreaterThan(
+      computeFlushEarnings(4, 80, 0, null),
+    );
     expect(BASE_MAX_FULLNESS).toBe(100);
     expect(AF1_MAX_FULLNESS).toBe(70);
     expect(BASE_APPRAISAL_FEE).toBe(12);

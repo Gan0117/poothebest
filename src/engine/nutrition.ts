@@ -18,6 +18,8 @@ export const AF1_MAX_FULLNESS = 70;
 export const BASE_APPRAISAL_FEE = 12;
 export const STARTING_MONEY = 30;
 export const MAX_CONGEE_PER_DAY = 1;
+export const STARTING_BAG_CAPACITY = 5;
+export const BAG_SLOT_COST_RM = 10;
 
 const MIN_DAILY_FIBER = 28;
 
@@ -355,6 +357,25 @@ export interface EvaluateDailyStoolInput {
   seed?: number;
 }
 
+export function computeFlushEarnings(
+  bristolType: BristolType,
+  healthScore: number,
+  rankBonusPct = 0,
+  activeEffect?: StoolPassiveEffect | null,
+): number {
+  let earnings = BRISTOL_FLUSH_BASE[bristolType] * (0.75 + (healthScore / 100) * 0.55);
+  if (rankBonusPct > 0) {
+    earnings *= 1 + rankBonusPct / 100;
+  }
+  if (
+    activeEffect?.code === 'flush_bonus_5pct' ||
+    activeEffect?.code === 'flush_bonus_8pct'
+  ) {
+    earnings *= 1 + activeEffect.value / 100;
+  }
+  return round2(earnings);
+}
+
 export function evaluateDailyStool({
   consumedFoods,
   minigameResult,
@@ -422,18 +443,12 @@ export function evaluateDailyStool({
     minigameResult.hemorrhoidTriggered,
   );
 
-  let flushBaseEarnings =
-    BRISTOL_FLUSH_BASE[bristolType] * (0.75 + (healthScore / 100) * 0.55);
-  if (rankBonusPct > 0) {
-    flushBaseEarnings *= 1 + rankBonusPct / 100;
-  }
-  if (
-    activeEffect?.code === 'flush_bonus_5pct' ||
-    activeEffect?.code === 'flush_bonus_8pct'
-  ) {
-    flushBaseEarnings *= 1 + activeEffect.value / 100;
-  }
-  flushBaseEarnings = round2(flushBaseEarnings);
+  const flushBaseEarnings = computeFlushEarnings(
+    bristolType,
+    healthScore,
+    rankBonusPct,
+    activeEffect,
+  );
 
   const appraisalFee = getAppraisalFee(activeEffect);
   const passiveSeed = seed ?? dayNumber * 7919 + healthScore * 13 + bristolType * 41;
