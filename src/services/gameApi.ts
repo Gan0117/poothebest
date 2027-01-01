@@ -1,6 +1,15 @@
 import type { Session } from '@supabase/supabase-js';
 import { getEffectiveFoodPrice, FOOD_STATUSES } from '../data/foodStatuses';
-import { getFoodById } from '../data/shops';
+import {
+  CHECKIN_REWARDS_RM,
+  DAILY_QUESTS,
+  EMPTY_DAILY_QUEST_PROGRESS,
+  getMalaysiaDateStr,
+  getNormalizedDailyQuestProgress,
+  getPreviousDateStr,
+  MILESTONES,
+} from '../data/rewards';
+import { getFoodById, VEGGIE_FOOD_IDS } from '../data/shops';
 import {
   canGoToToilet,
   computeFlushEarnings,
@@ -9,6 +18,7 @@ import {
   getFullnessPenalty,
   getMaxFullness,
   hasEatenCongeeToday,
+  isHealthyStool,
   isPoorStool,
 } from '../engine/nutrition';
 import { getPassiveEffectByCode } from '../data/stoolEffects';
@@ -21,6 +31,7 @@ import type {
   AvatarConfig,
   BristolType,
   ConsumedFood,
+  DailyQuestProgress,
   FoodStatusId,
   Gender,
   Language,
@@ -65,6 +76,15 @@ interface ProfileRow {
   current_day: number;
   daily_meals?: ConsumedFood[] | null;
   poor_stool_streak?: number | null;
+  healthy_stool_streak?: number | null;
+  checkin_streak?: number | null;
+  last_checkin_date?: string | null;
+  best_health_score?: number | null;
+  total_appraisals?: number | null;
+  total_veggies_eaten?: number | null;
+  claimed_milestones?: string[] | null;
+  daily_quest_date?: string | null;
+  daily_quest_progress?: Partial<DailyQuestProgress> | null;
   bag_capacity?: number;
   owned_cosmetics?: string[] | null;
   onboarding_completed: boolean;
@@ -251,6 +271,22 @@ function mapProfileRow(row: ProfileRow, isGuest: boolean): PlayerProfile {
     currentDay: Number(row.current_day),
     dailyMeals: Array.isArray(row.daily_meals) ? row.daily_meals : [],
     poorStoolStreak: Number(row.poor_stool_streak ?? 0),
+    healthyStoolStreak: Number(row.healthy_stool_streak ?? 0),
+    checkinStreak: Number(row.checkin_streak ?? 0),
+    lastCheckinDate: row.last_checkin_date ?? null,
+    bestHealthScore: Number(row.best_health_score ?? 0),
+    totalAppraisals: Number(row.total_appraisals ?? 0),
+    totalVeggiesEaten: Number(row.total_veggies_eaten ?? 0),
+    claimedMilestones: Array.isArray(row.claimed_milestones) ? row.claimed_milestones : [],
+    dailyQuestDate: row.daily_quest_date ?? null,
+    dailyQuestProgress: {
+      veggiesToday: Number(row.daily_quest_progress?.veggiesToday ?? 0),
+      shopsToday: Number(row.daily_quest_progress?.shopsToday ?? 0),
+      flawlessPushToday: Number(row.daily_quest_progress?.flawlessPushToday ?? 0),
+      claimedIds: Array.isArray(row.daily_quest_progress?.claimedIds)
+        ? row.daily_quest_progress.claimedIds
+        : [],
+    },
     bagCapacity: Number(row.bag_capacity ?? 5),
     ownedCosmetics: normalizeOwnedCosmetics(row.owned_cosmetics, avatarConfig, row.gender),
     onboardingCompleted: Boolean(row.onboarding_completed),
@@ -322,6 +358,26 @@ function readGuestState(): GuestState | null {
         ...parsed.profile,
         dailyMeals: Array.isArray(parsed.profile.dailyMeals) ? parsed.profile.dailyMeals : [],
         poorStoolStreak: Number(parsed.profile.poorStoolStreak ?? 0),
+        healthyStoolStreak: Number(parsed.profile.healthyStoolStreak ?? 0),
+        checkinStreak: Number(parsed.profile.checkinStreak ?? 0),
+        lastCheckinDate: parsed.profile.lastCheckinDate ?? null,
+        bestHealthScore: Number(parsed.profile.bestHealthScore ?? 0),
+        totalAppraisals: Number(parsed.profile.totalAppraisals ?? 0),
+        totalVeggiesEaten: Number(parsed.profile.totalVeggiesEaten ?? 0),
+        claimedMilestones: Array.isArray(parsed.profile.claimedMilestones)
+          ? parsed.profile.claimedMilestones
+          : [],
+        dailyQuestDate: parsed.profile.dailyQuestDate ?? null,
+        dailyQuestProgress: parsed.profile.dailyQuestProgress
+          ? {
+              veggiesToday: Number(parsed.profile.dailyQuestProgress.veggiesToday ?? 0),
+              shopsToday: Number(parsed.profile.dailyQuestProgress.shopsToday ?? 0),
+              flawlessPushToday: Number(parsed.profile.dailyQuestProgress.flawlessPushToday ?? 0),
+              claimedIds: Array.isArray(parsed.profile.dailyQuestProgress.claimedIds)
+                ? parsed.profile.dailyQuestProgress.claimedIds
+                : [],
+            }
+          : { ...EMPTY_DAILY_QUEST_PROGRESS },
         bagCapacity: Number(parsed.profile.bagCapacity ?? 5),
         ownedCosmetics: normalizeOwnedCosmetics(
           parsed.profile.ownedCosmetics,
@@ -665,6 +721,15 @@ export async function signInAsGuest(
         currentDay: 1,
         dailyMeals: [],
         poorStoolStreak: 0,
+        healthyStoolStreak: 0,
+        checkinStreak: 0,
+        lastCheckinDate: null,
+        bestHealthScore: 0,
+        totalAppraisals: 0,
+        totalVeggiesEaten: 0,
+        claimedMilestones: [],
+        dailyQuestDate: null,
+        dailyQuestProgress: { ...EMPTY_DAILY_QUEST_PROGRESS },
         bagCapacity: 5,
         ownedCosmetics: normalizeOwnedCosmetics(null, avatarConfig, gender),
         onboardingCompleted: false,
@@ -697,7 +762,7 @@ export async function loadProfile(userId?: string): Promise<PlayerProfile | null
     let { data, error } = await supabase
       .from('profiles')
       .select(
-        'id, username, gender, avatar_config, language, money, current_day, daily_meals, poor_stool_streak, bag_capacity, owned_cosmetics, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
+        'id, username, gender, avatar_config, language, money, current_day, daily_meals, poor_stool_streak, healthy_stool_streak, checkin_streak, last_checkin_date, best_health_score, total_appraisals, total_veggies_eaten, claimed_milestones, daily_quest_date, daily_quest_progress, bag_capacity, owned_cosmetics, onboarding_completed, debuff_af1_max_fullness, debuff_af2_constipation',
       )
       .eq('id', targetId)
       .maybeSingle();
@@ -969,12 +1034,45 @@ export async function completeDayStool(
   const nextStreak = isPoorStool(payload.bristolType, safeScore)
     ? Math.min(99, guest.profile.poorStoolStreak + 1)
     : 0;
+  const nextHealthyStreak = isHealthyStool(
+    payload.bristolType,
+    safeScore,
+    payload.af1Triggered,
+    payload.af2Triggered,
+  )
+    ? (guest.profile.healthyStoolStreak ?? 0) + 1
+    : 0;
+  const todayStr = getMalaysiaDateStr();
+  const prevQp = getNormalizedDailyQuestProgress(guest.profile, todayStr);
+  const veggieSet = new Set<string>();
+  const shopSet = new Set<string>();
+  for (const m of payload.mealsSummary) {
+    if (VEGGIE_FOOD_IDS.has(m.foodId)) veggieSet.add(m.foodId);
+    if (m.shopId !== 'fallback') shopSet.add(m.shopId);
+  }
+  const veggiesRun = veggieSet.size;
+  const shopsRun = shopSet.size;
+  const flawlessRun =
+    payload.minigameStats.perfectSec >= 3.5 && payload.minigameStats.hemorrhoidCount === 0 ? 1 : 0;
+  const nextQp: DailyQuestProgress = {
+    veggiesToday: Math.max(prevQp.veggiesToday, veggiesRun),
+    shopsToday: Math.max(prevQp.shopsToday, shopsRun),
+    flawlessPushToday: Math.max(prevQp.flawlessPushToday, flawlessRun),
+    claimedIds: prevQp.claimedIds,
+  };
   const updatedProfile: PlayerProfile = {
     ...guest.profile,
     money: nextMoney,
     currentDay: guest.profile.currentDay + 1,
     dailyMeals: [],
     poorStoolStreak: nextStreak,
+    healthyStoolStreak: nextHealthyStreak,
+    bestHealthScore: Math.max(guest.profile.bestHealthScore ?? 0, safeScore),
+    totalAppraisals:
+      (guest.profile.totalAppraisals ?? 0) + (payload.actionTaken === 'appraised' ? 1 : 0),
+    totalVeggiesEaten: (guest.profile.totalVeggiesEaten ?? 0) + veggiesRun,
+    dailyQuestDate: todayStr,
+    dailyQuestProgress: nextQp,
     debuffAf1MaxFullness: payload.af1Triggered,
     debuffAf2Constipation: payload.af2Triggered,
   };
@@ -1424,6 +1522,7 @@ export async function appraiseBagStool(
   const updatedProfile: PlayerProfile = {
     ...guest.profile,
     money: roundRm(guest.profile.money - fee),
+    totalAppraisals: (guest.profile.totalAppraisals ?? 0) + 1,
   };
   writeGuestState({
     ...guest,
@@ -1431,6 +1530,110 @@ export async function appraiseBagStool(
     records: guest.records.map((r) => (r.id === stoolRecordId ? updatedRecord : r)),
   });
   return { record: updatedRecord, profile: updatedProfile };
+}
+
+export interface ClaimRewardResult {
+  rewardRm: number;
+  daySlot?: number;
+  profile: PlayerProfile;
+}
+
+export async function claimDailyCheckin(): Promise<ClaimRewardResult> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('claim_daily_checkin');
+    if (error) throw new Error(error.message);
+    const parsed = data as { rewardRm: number; daySlot: number; profile: ProfileRow };
+    return {
+      rewardRm: Number(parsed.rewardRm),
+      daySlot: Number(parsed.daySlot),
+      profile: mapProfileRow(parsed.profile, Boolean(session.user.is_anonymous)),
+    };
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const today = getMalaysiaDateStr();
+  if (guest.profile.lastCheckinDate === today) {
+    throw new Error('Already checked in today.');
+  }
+  const yesterday = getPreviousDateStr(today);
+  const nextStreak =
+    guest.profile.lastCheckinDate === yesterday ? (guest.profile.checkinStreak ?? 0) + 1 : 1;
+  const daySlot = ((nextStreak - 1) % 7) + 1;
+  const rewardRm = CHECKIN_REWARDS_RM[daySlot - 1];
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money + rewardRm),
+    checkinStreak: nextStreak,
+    lastCheckinDate: today,
+  };
+  writeGuestState({ ...guest, profile: updatedProfile });
+  return { rewardRm, daySlot, profile: updatedProfile };
+}
+
+export async function claimDailyQuest(questId: string): Promise<ClaimRewardResult> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('claim_daily_quest', { p_quest_id: questId });
+    if (error) throw new Error(error.message);
+    const parsed = data as { rewardRm: number; profile: ProfileRow };
+    return {
+      rewardRm: Number(parsed.rewardRm),
+      profile: mapProfileRow(parsed.profile, Boolean(session.user.is_anonymous)),
+    };
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const today = getMalaysiaDateStr();
+  const qp = getNormalizedDailyQuestProgress(guest.profile, today);
+  const quest = DAILY_QUESTS.find((q) => q.id === questId);
+  if (!quest) throw new Error('Unknown quest id.');
+  if (qp.claimedIds.includes(questId)) throw new Error('Quest already claimed today.');
+  if (quest.getProgress(qp) < quest.target) throw new Error('Quest not completed yet.');
+
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money + quest.rewardRm),
+    dailyQuestDate: today,
+    dailyQuestProgress: { ...qp, claimedIds: [...qp.claimedIds, questId] },
+  };
+  writeGuestState({ ...guest, profile: updatedProfile });
+  return { rewardRm: quest.rewardRm, profile: updatedProfile };
+}
+
+export async function claimMilestone(milestoneId: string): Promise<ClaimRewardResult> {
+  const session = await getCurrentSession();
+  if (supabase && session) {
+    const { data, error } = await supabase.rpc('claim_milestone', { p_milestone_id: milestoneId });
+    if (error) throw new Error(error.message);
+    const parsed = data as { rewardRm: number; profile: ProfileRow };
+    return {
+      rewardRm: Number(parsed.rewardRm),
+      profile: mapProfileRow(parsed.profile, Boolean(session.user.is_anonymous)),
+    };
+  }
+
+  const guest = readGuestState();
+  if (!guest) throw new Error('No active player profile found.');
+  const claimed = Array.isArray(guest.profile.claimedMilestones)
+    ? guest.profile.claimedMilestones
+    : [];
+  if (claimed.includes(milestoneId)) throw new Error('Milestone already claimed.');
+  const milestone = MILESTONES.find((m) => m.id === milestoneId);
+  if (!milestone) throw new Error('Unknown milestone id.');
+  if (milestone.getProgress(guest.profile) < milestone.target) {
+    throw new Error('Milestone not unlocked yet.');
+  }
+
+  const updatedProfile: PlayerProfile = {
+    ...guest.profile,
+    money: roundRm(guest.profile.money + milestone.rewardRm),
+    claimedMilestones: [...claimed, milestoneId],
+  };
+  writeGuestState({ ...guest, profile: updatedProfile });
+  return { rewardRm: milestone.rewardRm, profile: updatedProfile };
 }
 
 export function subscribeToRankings(onChange: () => void): () => void {

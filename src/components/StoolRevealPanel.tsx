@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Archive, Award, Coins, Droplets, Sparkles, UserCheck } from 'lucide-react';
 import { getBlindRevealDescription, getBristolInfo, I18N } from '../data/i18n';
-import { getPoorStreakPenaltyPct, isPoorStool, type FullnessPenaltyResult } from '../engine/nutrition';
+import { getPoorStreakPenaltyPct, getScoreTier, isPoorStool, type FullnessPenaltyResult } from '../engine/nutrition';
 import type {
   Language,
   MinigameResult,
@@ -543,10 +543,28 @@ export function StoolRevealPanel({
               >
                 🧐 {t.reveal.appraiserName}
               </span>
-              <span className="score-badge">
-                {evaluation.healthScore}
-                <span style={{ fontSize: '0.7rem', opacity: 0.72 }}>/100</span>
-              </span>
+              <div className="row-center" style={{ gap: 6 }}>
+                <span
+                  className="pill"
+                  style={{
+                    background: getScoreTier(evaluation.healthScore).color,
+                    color: '#fff',
+                    border: 'none',
+                    fontSize: '0.68rem',
+                    fontWeight: 800,
+                  }}
+                >
+                  {lang === 'zh'
+                    ? getScoreTier(evaluation.healthScore).labelZh
+                    : getScoreTier(evaluation.healthScore).labelEn}
+                </span>
+                <span className="score-badge">
+                  {evaluation.healthScore}
+                  <span style={{ fontSize: '0.66rem', opacity: 0.78, marginLeft: 2 }}>
+                    {lang === 'zh' ? '分' : 'PTS'}
+                  </span>
+                </span>
+              </div>
             </div>
             <p
               style={{
@@ -559,6 +577,19 @@ export function StoolRevealPanel({
             >
               “{lang === 'zh' ? evaluation.critiqueZh : evaluation.critiqueEn}”
             </p>
+            {evaluation.scoreBreakdown && evaluation.scoreBreakdown.length > 0 && (
+              <div className="score-chips" aria-label={lang === 'zh' ? '评分加减明细' : 'Score breakdown'}>
+                {evaluation.scoreBreakdown.map((chip) => (
+                  <span
+                    key={chip.id}
+                    className={`score-chip ${chip.delta >= 0 ? 'score-chip--pos' : 'score-chip--neg'}`}
+                  >
+                    {chip.emoji} {lang === 'zh' ? chip.labelZh : chip.labelEn}{' '}
+                    <strong>{chip.delta >= 0 ? `+${chip.delta}` : chip.delta}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Shimmering Collector Foil Buff Card */}

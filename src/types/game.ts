@@ -141,10 +141,26 @@ export interface StoolPassiveEffect {
   descZh: string;
 }
 
+export interface DailyQuestProgress {
+  veggiesToday: number;
+  shopsToday: number;
+  flawlessPushToday: number;
+  claimedIds: string[];
+}
+
+export interface ScoreBonusChip {
+  id: string;
+  emoji: string;
+  labelEn: string;
+  labelZh: string;
+  delta: number;
+}
+
 export interface StoolEvaluation {
   bristolType: BristolType;
   colorVariant: StoolColorVariant;
   healthScore: number;
+  scoreBreakdown?: ScoreBonusChip[];
   metrics: StoolMetrics;
   archetypeId: StoolArchetypeId;
   archetypeEmoji: string;
@@ -178,6 +194,15 @@ export interface PlayerProfile {
   currentDay: number;
   dailyMeals: ConsumedFood[];
   poorStoolStreak: number;
+  healthyStoolStreak: number;
+  checkinStreak: number;
+  lastCheckinDate: string | null;
+  bestHealthScore: number;
+  totalAppraisals: number;
+  totalVeggiesEaten: number;
+  claimedMilestones: string[];
+  dailyQuestDate: string | null;
+  dailyQuestProgress: DailyQuestProgress;
   bagCapacity: number;
   ownedCosmetics: string[];
   onboardingCompleted: boolean;

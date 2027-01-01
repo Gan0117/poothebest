@@ -3,13 +3,14 @@ import type {
   ConsumedFood,
   MinigameResult,
   NutritionProfile,
+  ScoreBonusChip,
   StoolColorVariant,
   StoolEvaluation,
   StoolMetrics,
   StoolPassiveEffect,
 } from '../types/game';
 import { FOOD_STATUSES } from '../data/foodStatuses';
-import { getFoodById } from '../data/shops';
+import { getFoodById, VEGGIE_FOOD_IDS } from '../data/shops';
 import { rollStoolPassiveEffect } from '../data/stoolEffects';
 import { pickStoolCritique, resolveStoolArchetype } from '../data/stoolStatuses';
 import { TOTAL_DURATION_SEC } from './toiletGauge';
@@ -40,6 +41,44 @@ export function canGoToToilet(fullness: number, maxFullness: number): boolean {
 
 export function isPoorStool(bristolType: BristolType, healthScore: number): boolean {
   return bristolType <= 2 || bristolType >= 6 || healthScore < 50;
+}
+
+export function isHealthyStool(
+  bristolType: BristolType,
+  healthScore: number,
+  af1Triggered: boolean,
+  af2Triggered: boolean,
+): boolean {
+  return (bristolType === 3 || bristolType === 4) && !af1Triggered && !af2Triggered && healthScore >= 75;
+}
+
+export interface ScoreTierInfo {
+  code: string;
+  labelEn: string;
+  labelZh: string;
+  color: string;
+}
+
+export function getScoreTier(score: number): ScoreTierInfo {
+  if (score >= 220) {
+    return { code: 'MYTHIC', labelEn: 'MYTHIC', labelZh: '传说', color: '#8B5CF6' };
+  }
+  if (score >= 175) {
+    return { code: 'SSS', labelEn: 'SSS', labelZh: 'SSS', color: '#E11D48' };
+  }
+  if (score >= 140) {
+    return { code: 'SS', labelEn: 'SS', labelZh: 'SS', color: '#D97706' };
+  }
+  if (score >= 110) {
+    return { code: 'S', labelEn: 'S', labelZh: 'S', color: '#F59E0B' };
+  }
+  if (score >= 85) {
+    return { code: 'A', labelEn: 'A', labelZh: 'A', color: '#00B894' };
+  }
+  if (score >= 55) {
+    return { code: 'B', labelEn: 'B', labelZh: 'B', color: '#3B82F6' };
+  }
+  return { code: 'C', labelEn: 'C', labelZh: 'C', color: '#64748B' };
 }
 
 export interface FullnessPenaltyResult {
@@ -82,10 +121,18 @@ export function hasEatenCongeeToday(consumedFoods: ConsumedFood[]): boolean {
 
 const GREEN_FOOD_IDS = new Set([
   'cf_kangkong',
+  'cf_garlic_broccoli',
+  'cf_bitter_gourd_egg',
+  'cf_stirfry_choy_sum',
   'jp_matcha',
   'jp_edamame_miso',
+  'jp_seaweed_salad',
   'w_caesar_salad',
+  'w_avocado_quinoa_bowl',
   'cr_bean_sprouts',
+  'cr_oyster_kailan',
+  'cr_watercress_soup',
+  'sm_roasted_seaweed',
 ]);
 
 const DARK_FOOD_IDS = new Set([
@@ -377,13 +424,13 @@ function computeBristolType(
 }
 
 const BRISTOL_HEALTH_BASE: Record<BristolType, number> = {
-  1: 14,
-  2: 30,
-  3: 52,
-  4: 64,
-  5: 48,
-  6: 22,
-  7: 8,
+  1: 12,
+  2: 26,
+  3: 48,
+  4: 62,
+  5: 44,
+  6: 20,
+  7: 6,
 };
 
 const BRISTOL_FLUSH_BASE: Record<BristolType, number> = {
@@ -397,12 +444,12 @@ const BRISTOL_FLUSH_BASE: Record<BristolType, number> = {
 };
 
 const COLOR_HEALTH_DELTA: Record<StoolColorVariant, number> = {
-  brown: 2,
-  green: 1,
-  yellow: -2,
-  pale: -4,
-  red: -5,
-  dark: -3,
+  brown: 3,
+  green: 2,
+  yellow: -3,
+  pale: -5,
+  red: -6,
+  dark: -4,
 };
 
 const BASE_HARDNESS_BY_BRISTOL: Record<BristolType, number> = {
@@ -452,6 +499,7 @@ export interface EvaluateDailyStoolInput {
   activeEffect?: StoolPassiveEffect | null;
   rankBonusPct?: number;
   poorStoolStreak?: number;
+  healthyStoolStreak?: number;
   dayNumber: number;
   seed?: number;
 }
@@ -463,7 +511,12 @@ export function computeFlushEarnings(
   activeEffect?: StoolPassiveEffect | null,
   poorStoolStreak = 0,
 ): number {
-  let earnings = BRISTOL_FLUSH_BASE[bristolType] * (0.75 + (healthScore / 100) * 0.55);
+  const safeScore = Math.max(0, healthScore);
+  const scoreFactor =
+    0.75 +
+    (Math.min(safeScore, 100) / 100) * 0.55 +
+    (Math.max(0, safeScore - 100) / 100) * 0.2;
+  let earnings = BRISTOL_FLUSH_BASE[bristolType] * scoreFactor;
   if (rankBonusPct > 0) {
     earnings *= 1 + rankBonusPct / 100;
   }
@@ -491,6 +544,7 @@ export function evaluateDailyStool({
   activeEffect = null,
   rankBonusPct = 0,
   poorStoolStreak = 0,
+  healthyStoolStreak = 0,
   dayNumber,
   seed,
 }: EvaluateDailyStoolInput): StoolEvaluation {
@@ -520,32 +574,186 @@ export function evaluateDailyStool({
   const perfectRatio = minigameResult.perfectSec / totalSec;
   const overRatio = minigameResult.overSec / totalSec;
 
-  let rawScore = BRISTOL_HEALTH_BASE[bristolType];
-  rawScore += Math.round(perfectRatio * 18);
-  rawScore -= Math.min(24, minigameResult.hemorrhoidCount * 8);
-  if (underRatio >= 0.4) rawScore -= 6;
-  if (overRatio >= 0.35) rawScore -= 5;
-  rawScore += COLOR_HEALTH_DELTA[colorVariant];
+  const scoreBreakdown: ScoreBonusChip[] = [];
+  const pushChip = (id: string, emoji: string, labelEn: string, labelZh: string, delta: number) => {
+    if (delta !== 0) scoreBreakdown.push({ id, emoji, labelEn, labelZh, delta });
+  };
 
-  if (profile.hygiene >= 85) rawScore += 5;
-  if (profile.hygiene < 68) rawScore -= 6;
-  if (profile.fiber >= 30 && profile.fiber <= 55) rawScore += 5;
-  if (profile.hydration >= 45) rawScore += 4;
-  if (profile.protein >= 20 && profile.protein <= 60 && profile.fiber >= MIN_DAILY_FIBER && profile.hydration >= 38) {
-    rawScore += 3;
+  let rawScore = BRISTOL_HEALTH_BASE[bristolType];
+  pushChip('bristol', '💩', `Type #${bristolType}`, `分型 #${bristolType}`, BRISTOL_HEALTH_BASE[bristolType]);
+
+  const pushPts = Math.round(perfectRatio * 20);
+  rawScore += pushPts;
+  pushChip('push', '🎯', 'Push Control', '发力控制', pushPts);
+
+  let masteryBonus = 0;
+  if (minigameResult.hemorrhoidCount === 0) {
+    if (perfectRatio >= 0.9) masteryBonus = 22;
+    else if (perfectRatio >= 0.78) masteryBonus = 12;
+    else if (perfectRatio >= 0.65) masteryBonus = 5;
   }
-  if (profile.fat <= 30 && profile.spice <= 20 && profile.processed <= 25) rawScore += 4;
-  if (profile.processed >= 45) rawScore -= 8;
-  if (profile.fat >= 55) rawScore -= 7;
-  if (totalFullness < 50) rawScore -= 10;
-  if (af1Triggered) rawScore -= 14;
-  if (prevAf2Debuff) rawScore -= 8;
+  if (masteryBonus > 0) {
+    rawScore += masteryBonus;
+    pushChip('mastery', '⚡', 'Mastery Push', '神级稳推', masteryBonus);
+  }
+
+  const hemPenalty = Math.min(30, minigameResult.hemorrhoidCount * 10);
+  rawScore -= hemPenalty;
+  if (hemPenalty > 0) pushChip('pain', '💢', 'Pain Penalty', '用力过猛', -hemPenalty);
+  if (underRatio >= 0.4) {
+    rawScore -= 8;
+    pushChip('under', '🐢', 'Weak Push', '发力偏弱', -8);
+  }
+  if (overRatio >= 0.35) {
+    rawScore -= 7;
+    pushChip('over', '🔥', 'Over-push', '过度用力', -7);
+  }
+
+  const colorDelta = COLOR_HEALTH_DELTA[colorVariant];
+  rawScore += colorDelta;
+  pushChip('color', '🎨', 'Color Tone', '色泽评价', colorDelta);
+
+  if (profile.hygiene >= 88) {
+    rawScore += 6;
+    pushChip('hygiene', '🧼', 'Spotless Kitchen', '卫生极佳', 6);
+  } else if (profile.hygiene >= 80) {
+    rawScore += 3;
+    pushChip('hygiene', '🧼', 'Clean Kitchen', '卫生不错', 3);
+  } else if (profile.hygiene < 68) {
+    rawScore -= 8;
+    pushChip('hygiene', '🦠', 'Sketchy Hygiene', '卫生偏弱', -8);
+  }
+
+  if (profile.fiber >= 34 && profile.fiber <= 60) {
+    rawScore += 8;
+    pushChip('fiber', '🥬', 'Fiber Sweet Spot', '纤维黄金区', 8);
+  } else if (profile.fiber >= 28 && profile.fiber <= 33) {
+    rawScore += 4;
+    pushChip('fiber', '🥬', 'Good Fiber', '纤维达标', 4);
+  } else if (profile.fiber > 72 && profile.hydration < 55) {
+    rawScore -= 8;
+    pushChip('fiber_dry', '🌵', 'Dry Over-fiber', '高纤缺水', -8);
+  }
+
+  if (profile.hydration >= 50 && profile.hydration <= 90) {
+    rawScore += 6;
+    pushChip('water', '💧', 'Well Hydrated', '水分充足', 6);
+  } else if (profile.hydration < 28) {
+    rawScore -= 6;
+    pushChip('water', '🏜️', 'Dehydrated', '严重缺水', -6);
+  }
+
+  if (profile.protein >= 25 && profile.protein <= 62 && profile.fiber >= 30 && profile.hydration >= 45) {
+    rawScore += 8;
+    pushChip('harmony', '⚖️', 'Macro Harmony', '营养均衡', 8);
+  }
+  if (profile.fat <= 28 && profile.spice <= 18 && profile.processed <= 20) {
+    rawScore += 7;
+    pushChip('clean', '🌿', 'Clean Gut Meal', '清淡少负担', 7);
+  }
+  if (profile.processed >= 45) {
+    rawScore -= 10;
+    pushChip('proc', '🍟', 'Ultra-Processed', '加工过多', -10);
+  }
+  if (profile.fat >= 55) {
+    rawScore -= 9;
+    pushChip('fat', '🧈', 'Heavy Grease', '油腻过重', -9);
+  }
+  if (totalFullness < 50) {
+    rawScore -= 12;
+    pushChip('hungry', '🍽️', 'Under-fed', '吃太少', -12);
+  }
+  if (af1Triggered) {
+    rawScore -= 16;
+    pushChip('af1', '🚨', 'Tummy Crash', '闹肚子惩罚', -16);
+  }
+  if (prevAf2Debuff) {
+    rawScore -= 10;
+    pushChip('af2', '🧱', 'Constipated', '便秘拖累', -10);
+  }
+
+  // Culinary diversity, veggie rainbow & balanced plate synergy combos
+  const uniqueFoods = new Set<string>();
+  const uniqueShops = new Set<string>();
+  const uniqueVeggies = new Set<string>();
+  let hasMain = false;
+  let hasSide = false;
+  let hasDrink = false;
+  let gourmetCount = 0;
+  let validMeals = 0;
+
+  for (const item of consumedFoods) {
+    const food = getFoodById(item.foodId);
+    if (!food) continue;
+    validMeals += 1;
+    uniqueFoods.add(food.id);
+    if (food.shopId !== 'fallback') uniqueShops.add(food.shopId);
+    if (VEGGIE_FOOD_IDS.has(food.id)) uniqueVeggies.add(food.id);
+    if (food.category === 'main') hasMain = true;
+    else if (food.category === 'side') hasSide = true;
+    else if (food.category === 'drink') hasDrink = true;
+    if (item.statusId === 'fresh' || item.statusId === 'boss_special') {
+      gourmetCount += 1;
+    }
+  }
+
+  if (uniqueFoods.size >= 4) {
+    rawScore += 12;
+    pushChip('variety', '🍱', 'Food Explorer', '菜式丰富', 12);
+  } else if (uniqueFoods.size === 3) {
+    rawScore += 6;
+    pushChip('variety', '🍱', 'Nice Variety', '搭配多样', 6);
+  }
+
+  const duplicateCount = Math.max(0, validMeals - uniqueFoods.size);
+  if (duplicateCount > 0) {
+    const dupPenalty = duplicateCount * 8;
+    rawScore -= dupPenalty;
+    pushChip('repeat', '🔁', `Repeat ×${duplicateCount}`, `重复菜 ×${duplicateCount}`, -dupPenalty);
+  }
+
+  if (uniqueShops.size >= 3) {
+    rawScore += 16;
+    pushChip('tour', '🗺️', 'KL Food Tour', '跨店巡礼', 16);
+  } else if (uniqueShops.size === 2) {
+    rawScore += 8;
+    pushChip('tour', '🗺️', '2-Shop Combo', '双店混搭', 8);
+  }
+
+  if (hasMain && hasSide && hasDrink) {
+    rawScore += 12;
+    pushChip('plate', '🥗', 'Balanced Plate', '主配饮齐全', 12);
+  }
+
+  if (uniqueVeggies.size >= 3) {
+    rawScore += 16;
+    pushChip('veggie', '🥦', 'Veggie Rainbow', '彩虹蔬果', 16);
+  } else if (uniqueVeggies.size === 2) {
+    rawScore += 8;
+    pushChip('veggie', '🥦', 'Green Duo', '双份蔬果', 8);
+  }
+
+  if (gourmetCount > 0) {
+    const gBonus = Math.min(12, gourmetCount * 3);
+    rawScore += gBonus;
+    pushChip('gourmet', '✨', 'Fresh / Special', '新鲜/特调', gBonus);
+  }
+
+  // Uncapped healthy gut streak bonus
+  if (healthyStoolStreak > 0) {
+    const streakBonus =
+      Math.min(healthyStoolStreak, 10) * 5 + Math.max(0, healthyStoolStreak - 10) * 3;
+    rawScore += streakBonus;
+    pushChip('streak', '🔥', `Healthy Streak ×${healthyStoolStreak}`, `健康连胜 ×${healthyStoolStreak}`, streakBonus);
+  }
 
   if (activeEffect?.code === 'health_plus_3' || activeEffect?.code === 'health_plus_5') {
     rawScore += activeEffect.value;
+    pushChip('buff', '💫', 'Throne Buff', '榜上加成', activeEffect.value);
   }
 
-  const healthScore = Math.round(clamp(rawScore, 0, 100));
+  // Uncapped score — no artificial 100-point ceiling!
+  const healthScore = Math.max(0, Math.round(rawScore));
   const metrics = computeStoolMetrics(profile, bristolType);
 
   const archetype = resolveStoolArchetype({
@@ -588,6 +796,7 @@ export function evaluateDailyStool({
     bristolType,
     colorVariant,
     healthScore,
+    scoreBreakdown,
     metrics,
     archetypeId: archetype.id,
     archetypeEmoji: archetype.emoji,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Archive,
+  Gift,
   Globe,
   LogOut,
   Menu,
@@ -16,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { I18N } from '../data/i18n';
+import { getClaimableRewardCount } from '../data/rewards';
 import { getPoorStreakPenaltyPct } from '../engine/nutrition';
 import type { Language, PlayerProfile, StoolPassiveEffect } from '../types/game';
 
@@ -36,6 +38,7 @@ interface TopHudProps {
   onOpenAvatar: () => void;
   onOpenBag: () => void;
   onOpenLeaderboard: () => void;
+  onOpenRewards: () => void;
   onSignOut: () => void;
   onOpenUpgrade: () => void;
 }
@@ -57,6 +60,7 @@ export function TopHud({
   onOpenAvatar,
   onOpenBag,
   onOpenLeaderboard,
+  onOpenRewards,
   onSignOut,
   onOpenUpgrade,
 }: TopHudProps) {
@@ -65,6 +69,7 @@ export function TopHud({
   const [showBuffPopover, setShowBuffPopover] = useState(false);
 
   const streakPenaltyPct = getPoorStreakPenaltyPct(profile.poorStoolStreak);
+  const claimableRewards = getClaimableRewardCount(profile);
   const hasDebuffs =
     profile.debuffAf1MaxFullness ||
     profile.debuffAf2Constipation ||
@@ -99,7 +104,25 @@ export function TopHud({
           {lang === 'zh' ? `第 ${profile.currentDay} 天` : `Day ${profile.currentDay}`}
         </div>
 
-        <div className="top-bar__right">
+        <div className="top-bar__right" style={{ gap: 6 }}>
+          <button
+            type="button"
+            className="top-bar__menu-btn"
+            onClick={() => {
+              setMenuOpen(false);
+              setShowBuffPopover(false);
+              onOpenRewards();
+            }}
+            aria-label={lang === 'zh' ? '签到与奖励' : 'Rewards & Check-In'}
+            title={lang === 'zh' ? '签到与奖励' : 'Rewards & Check-In'}
+          >
+            <Gift size={17} style={{ color: claimableRewards > 0 ? 'var(--coral)' : undefined }} />
+            {claimableRewards > 0 && (
+              <span className="top-bar__badge tabular" aria-hidden="true">
+                {claimableRewards}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             className={`top-bar__menu-btn ${menuOpen ? 'top-bar__menu-btn--open' : ''}`}
@@ -140,6 +163,19 @@ export function TopHud({
               : t.hud.noBuff}
           </span>
         </button>
+
+        {profile.healthyStoolStreak > 0 && (
+          <span
+            className="hud-streak-chip tabular"
+            title={
+              lang === 'zh'
+                ? `健康连胜 ×${profile.healthyStoolStreak}：评分额外加成中！`
+                : `Healthy Streak ×${profile.healthyStoolStreak}: bonus PTS active!`
+            }
+          >
+            🔥×{profile.healthyStoolStreak}
+          </span>
+        )}
 
         {hasDebuffs && (
           <>
@@ -252,6 +288,23 @@ export function TopHud({
             >
               <Trophy size={16} />
               <span>{t.hud.ranking}</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              className="settings-menu__item"
+              onClick={() => runMenuAction(onOpenRewards)}
+            >
+              <Gift size={16} />
+              <span style={{ flex: 1, textAlign: 'left' }}>
+                {lang === 'zh' ? '签到与奖励' : 'Rewards'}
+              </span>
+              {claimableRewards > 0 && (
+                <span className="pill pill--coral-solid tabular" style={{ fontSize: '0.64rem', padding: '1px 7px' }}>
+                  {claimableRewards}
+                </span>
+              )}
             </button>
 
             <div className="settings-menu__divider" aria-hidden="true" />

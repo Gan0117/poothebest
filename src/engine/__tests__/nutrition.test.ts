@@ -50,7 +50,9 @@ import {
   getMaxFullness,
   getMinToiletFullness,
   getPoorStreakPenaltyPct,
+  getScoreTier,
   hasEatenCongeeToday,
+  isHealthyStool,
   isPoorStool,
 } from '../nutrition';
 
@@ -99,7 +101,7 @@ describe('shops & food catalog invariants', () => {
     for (const shop of SHOPS) {
       expect(getFoodsByShop(shop.id).length).toBeGreaterThanOrEqual(5);
     }
-    expect(FOODS.length).toBeGreaterThanOrEqual(38);
+    expect(FOODS.length).toBeGreaterThanOrEqual(52);
   });
 
   it('never leaks raw health scores or digits inside any food ingredient descriptions', () => {
@@ -310,7 +312,7 @@ describe('nutrition & Bristol stool engine', () => {
       seed: 99,
     });
 
-    expect(healthEval.healthScore).toBe(Math.min(100, baseEval.healthScore + 5));
+    expect(healthEval.healthScore).toBe(baseEval.healthScore + 5);
     expect(flushEval.flushBaseEarnings).toBeGreaterThan(baseEval.flushBaseEarnings);
     expect(getEffectiveFullness([eat('mamak_roti_canai', 'extra_oily')])).toBe(38);
   });
@@ -339,8 +341,68 @@ describe('nutrition & Bristol stool engine', () => {
     });
     expect(casualMamak.bristolType).not.toBe(4);
     expect(casualMamak.healthScore).toBeLessThan(75);
+  });
 
-    // Blind description pools each contain >= 15 strictly unique bilingual variants.
+  it('supports uncapped >100 scoring with diversity/veggie combos, repeat penalty, and healthy streak', () => {
+    const tourMeals = [
+      eat('cr_roasted_chicken_rice', 'fresh', 'breakfast'),
+      eat('mamak_rojak_buah', 'fresh', 'lunch'),
+      eat('sm_roasted_seaweed', 'fresh', 'lunch'),
+      eat('jp_matcha', 'fresh', 'dinner'),
+    ];
+    const baseTour = evaluateDailyStool({
+      consumedFoods: tourMeals,
+      minigameResult: {
+        underSec: 0.2,
+        perfectSec: 5.6,
+        overSec: 0.2,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      prevAf2Debuff: false,
+      healthyStoolStreak: 0,
+      dayNumber: 3,
+      seed: 77,
+    });
+    expect(baseTour.bristolType).toBe(4);
+    expect(baseTour.healthScore).toBeGreaterThan(100);
+    expect(baseTour.scoreBreakdown?.some((c) => c.id === 'tour')).toBe(true);
+    expect(baseTour.scoreBreakdown?.some((c) => c.id === 'plate')).toBe(true);
+    expect(baseTour.scoreBreakdown?.some((c) => c.id === 'veggie')).toBe(true);
+
+    // Healthy streak pushes score well past 150+ with no ceiling
+    const streakTour = evaluateDailyStool({
+      consumedFoods: tourMeals,
+      minigameResult: {
+        underSec: 0.2,
+        perfectSec: 5.6,
+        overSec: 0.2,
+        hemorrhoidCount: 0,
+        hemorrhoidTriggered: false,
+        finalPerfectZoneWidth: 0.16,
+      },
+      prevAf2Debuff: false,
+      healthyStoolStreak: 5,
+      dayNumber: 8,
+      seed: 77,
+    });
+    expect(streakTour.healthScore).toBe(baseTour.healthScore + 25);
+    expect(getScoreTier(streakTour.healthScore).code).toMatch(/SS|SSS|MYTHIC/);
+    expect(isHealthyStool(baseTour.bristolType, baseTour.healthScore, baseTour.af1Triggered, baseTour.af2Triggered)).toBe(true);
+
+    // Repeat-dish penalty applies when ordering the exact same item twice
+    const dupEval = evaluateDailyStool({
+      consumedFoods: [eat('cf_white_rice'), eat('cf_white_rice')],
+      minigameResult: PERFECT_RUN,
+      prevAf2Debuff: false,
+      dayNumber: 1,
+      seed: 12,
+    });
+    expect(dupEval.scoreBreakdown?.some((c) => c.id === 'repeat' && c.delta === -8)).toBe(true);
+  });
+
+  it('keeps blind descriptions unique', () => {
     const allShapes = Object.values(BLIND_SHAPE_DESCRIPTIONS).flat();
     const allColors = Object.values(BLIND_COLOR_DESCRIPTORS).flat();
     const allFx = Object.values(BLIND_FX_ENDINGS).flat();

@@ -4,7 +4,7 @@ import { playUiTap } from '../audio/soundEngine';
 import { getBristolInfo, I18N } from '../data/i18n';
 import { getPassiveEffectByCode } from '../data/stoolEffects';
 import { resolveStoolArchetype } from '../data/stoolStatuses';
-import { aggregateNutrition, computeStoolMetrics } from '../engine/nutrition';
+import { aggregateNutrition, computeStoolMetrics, getScoreTier } from '../engine/nutrition';
 import { getAvatarThumbnail, getStoolThumbnail } from '../scene/renderStoolThumbnail';
 import {
   getLeaderboardWithRank,
@@ -221,9 +221,24 @@ function RankedDossierView({
           <span className="pill" style={{ fontSize: '0.64rem', background: 'var(--canvas-soft)' }}>
             {t.leaderboard.specimenSection}
           </span>
-          <span className="pill pill--ink tabular" style={{ fontSize: '0.68rem' }}>
-            {t.reveal.healthScore} {detail.healthScore}/100
-          </span>
+          <div className="row-center" style={{ gap: 4 }}>
+            <span
+              className="pill"
+              style={{
+                fontSize: '0.62rem',
+                background: getScoreTier(detail.healthScore).color,
+                color: '#fff',
+                border: 'none',
+              }}
+            >
+              {lang === 'zh'
+                ? getScoreTier(detail.healthScore).labelZh
+                : getScoreTier(detail.healthScore).labelEn}
+            </span>
+            <span className="pill pill--ink tabular" style={{ fontSize: '0.68rem' }}>
+              {t.reveal.healthScore} {detail.healthScore}{lang === 'zh' ? '分' : ' PTS'}
+            </span>
+          </div>
         </div>
 
         <div className="lb-stool-top">

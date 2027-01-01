@@ -26,6 +26,7 @@ import { AvatarModal } from './components/AvatarModal';
 import { BagModal } from './components/BagModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { OnboardingModal } from './components/OnboardingModal';
+import { RewardsModal } from './components/RewardsModal';
 import { ShopStreetPanel } from './components/ShopStreetPanel';
 import { StoolRevealPanel } from './components/StoolRevealPanel';
 import { ToiletMinigame } from './components/ToiletMinigame';
@@ -55,6 +56,9 @@ import {
   appraiseBagStool,
   buyCosmetics,
   buyFood,
+  claimDailyCheckin,
+  claimDailyQuest,
+  claimMilestone,
   completeDayStool,
   equipRankedStool,
   extractOAuthErrorFromUrl,
@@ -321,6 +325,7 @@ export default function App() {
   // Modals & full-page wardrobe preview
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showRewardsModal, setShowRewardsModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [upgradeGender, setUpgradeGender] = useState<Gender>('male');
   const [previewGender, setPreviewGender] = useState<Gender>('male');
@@ -561,6 +566,42 @@ export default function App() {
     }
   }, [profile]);
 
+  const handleClaimCheckin = useCallback(async () => {
+    const res = await claimDailyCheckin();
+    setProfile(res.profile);
+    showToast(
+      lang === 'zh'
+        ? `签到成功！入账 +RM ${res.rewardRm.toFixed(2)}`
+        : `Checked in! +RM ${res.rewardRm.toFixed(2)}`,
+    );
+  }, [lang, showToast]);
+
+  const handleClaimQuest = useCallback(
+    async (questId: string) => {
+      const res = await claimDailyQuest(questId);
+      setProfile(res.profile);
+      showToast(
+        lang === 'zh'
+          ? `任务奖励已领取！+RM ${res.rewardRm.toFixed(2)}`
+          : `Quest claimed! +RM ${res.rewardRm.toFixed(2)}`,
+      );
+    },
+    [lang, showToast],
+  );
+
+  const handleClaimMilestone = useCallback(
+    async (milestoneId: string) => {
+      const res = await claimMilestone(milestoneId);
+      setProfile(res.profile);
+      showToast(
+        lang === 'zh'
+          ? `成就奖励已领取！+RM ${res.rewardRm.toFixed(2)}`
+          : `Milestone claimed! +RM ${res.rewardRm.toFixed(2)}`,
+      );
+    },
+    [lang, showToast],
+  );
+
   const handleOpenUpgrade = useCallback(() => {
     if (profile) setUpgradeGender(profile.gender);
     setShowUpgradeModal(true);
@@ -756,6 +797,7 @@ export default function App() {
         activeEffect,
         rankBonusPct,
         poorStoolStreak: profile.poorStoolStreak,
+        healthyStoolStreak: profile.healthyStoolStreak,
         dayNumber: profile.currentDay,
       });
       setRevealStartStreak(profile.poorStoolStreak);
@@ -1281,6 +1323,7 @@ export default function App() {
               onOpenAvatar={handleOpenAvatar}
               onOpenBag={() => setShowBagModal(true)}
               onOpenLeaderboard={() => setShowLeaderboard(true)}
+              onOpenRewards={() => setShowRewardsModal(true)}
               onSignOut={handleSignOut}
               onOpenUpgrade={handleOpenUpgrade}
             />
@@ -1516,6 +1559,18 @@ export default function App() {
             onRankBonusLoaded={setRankBonusPct}
             onOpenUpgrade={handleOpenUpgrade}
             onClose={() => setShowLeaderboard(false)}
+          />
+        )}
+
+        {/* Rewards & Daily Check-In Modal */}
+        {showRewardsModal && profile && (
+          <RewardsModal
+            lang={lang}
+            profile={profile}
+            onClaimCheckin={handleClaimCheckin}
+            onClaimQuest={handleClaimQuest}
+            onClaimMilestone={handleClaimMilestone}
+            onClose={() => setShowRewardsModal(false)}
           />
         )}
 

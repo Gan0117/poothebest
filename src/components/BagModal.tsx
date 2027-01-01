@@ -19,6 +19,7 @@ import {
   aggregateNutrition,
   BAG_SLOT_COST_RM,
   computeStoolMetrics,
+  getScoreTier,
 } from '../engine/nutrition';
 import { getStoolThumbnail } from '../scene/renderStoolThumbnail';
 import type {
@@ -317,7 +318,20 @@ export function BagModal({
                               {lang === 'zh' ? archetype.badgeZh : archetype.badgeEn}
                             </span>
                             <span className="pill tabular" style={{ fontSize: '0.62rem' }}>
-                              #{record.bristolType} • {record.healthScore}/100
+                              #{record.bristolType} • {record.healthScore}{lang === 'zh' ? '分' : ' PTS'}
+                            </span>
+                            <span
+                              className="pill"
+                              style={{
+                                fontSize: '0.58rem',
+                                background: getScoreTier(record.healthScore).color,
+                                color: '#fff',
+                                border: 'none',
+                              }}
+                            >
+                              {lang === 'zh'
+                                ? getScoreTier(record.healthScore).labelZh
+                                : getScoreTier(record.healthScore).labelEn}
                             </span>
                           </>
                         )}
